@@ -1,0 +1,23 @@
+Capstone Web App Deployment Details
+
+Live Deployed Link:
+https://fabulous-daifuku-44943f.netlify.app/
+
+---------------------------------------------------------
+Draft Messages for Group Chat / LinkedIn:
+
+Option 1 (Professional):
+Hello everyone! I am happy to share that my Capstone Web App, AgriPulse, is officially complete and deployed live on the internet. 
+
+You can interact with the live dashboard using this link:
+https://fabulous-daifuku-44943f.netlify.app
+
+Please check it out and feel free to share your thoughts or feedback. Thank you!
+
+Option 2 (Short & Snappy):
+Hey team! 🚀 
+My final Capstone EDA web application (AgriPulse) is now live. You can view the fully interactive dashboard here:
+
+https://fabulous-daifuku-44943f.netlify.app
+
+Let me know what you think!

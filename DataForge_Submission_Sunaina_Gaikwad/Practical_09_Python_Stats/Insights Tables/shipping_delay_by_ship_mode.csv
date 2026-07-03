@@ -1,0 +1,5 @@
+Ship Mode,avg_delay_days,min_delay,max_delay,order_lines
+Same Day,0.04,0,1,538
+First Class,2.18,1,4,1501
+Second Class,3.25,1,5,1902
+Standard Class,5.01,3,7,5859

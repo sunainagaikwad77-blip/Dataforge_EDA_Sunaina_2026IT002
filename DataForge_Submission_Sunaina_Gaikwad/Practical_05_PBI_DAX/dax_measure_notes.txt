@@ -1,0 +1,11 @@
+DAX MEASURE DOCUMENTATION
+
+1. Measure Name: Total Sales
+   Formula: Total Sales = SUM('dataset_raw'[Sales])
+   Purpose: To calculate the sum of all sales values from the dataset.
+
+2. Measure Name: Order Count
+   Formula: Order Count = DISTINCTCOUNT('dataset_raw'[Order ID])
+   Purpose: To calculate the total number of unique orders in the dataset.
+
+Note: Total Profit and Profit Margin measures were attempted but could not be created because the 'Profit' column was not present in the provided source data.

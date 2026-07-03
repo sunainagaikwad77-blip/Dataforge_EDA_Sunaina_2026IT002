@@ -1,0 +1,9 @@
+let
+    Source = Csv.Document(File.Contents("D:\MindforgeAI Internship 2026 - 2026IT002- Sunaina Gaikwad\09_DataForge EDA Sprint 2026(1)\DataForge_EDA_Sprint_2026_2026IT002\01_data\raw\dataset_raw.csv"),[Delimiter=",", Columns=18, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"Row ID", Int64.Type}, {"Order ID", type text}, {"Order Date", type date}, {"Ship Date", type date}, {"Ship Mode", type text}, {"Customer ID", type text}, {"Customer Name", type text}, {"Segment", type text}, {"Country", type text}, {"City", type text}, {"State", type text}, {"Postal Code", Int64.Type}, {"Region", type text}, {"Product ID", type text}, {"Category", type text}, {"Sub-Category", type text}, {"Product Name", type text}, {"Sales", type number}}),
+    #"Removed Errors" = Table.RemoveRowsWithErrors(#"Changed Type", {"Row ID"}),
+    #"Added Conditional Column" = Table.AddColumn(#"Removed Errors", "Order Size ", each if [Row ID] > 10 then "Large" else "Small"),
+    #"Inserted Year" = Table.AddColumn(#"Added Conditional Column", "Year", each Date.Year([Order Date]), Int64.Type)
+in
+    #"Inserted Year"

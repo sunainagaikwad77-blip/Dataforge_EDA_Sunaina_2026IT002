@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgriPulse — Farm Data EDA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@400;600;700&family=Work+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#1C2118;
+    --panel:#242A1E;
+    --panel-alt:#2C3324;
+    --line:#3A4230;
+    --text:#EDEADF;
+    --text-dim:#A9AE99;
+    --gold:#D4A24C;
+    --gold-dim:#9A7736;
+    --green:#8FAE6B;
+    --blue:#6C93A6;
+    --rust:#C1592B;
+    --rust-dim:#8C4322;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(143,174,107,0.08), transparent),
+      radial-gradient(1000px 500px at 100% 0%, rgba(212,162,76,0.06), transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:'Work Sans', sans-serif;
+    line-height:1.5;
+    padding:0 0 60px;
+  }
+  h1,h2,h3{
+    font-family:'Zilla Slab', serif;
+    font-weight:700;
+    margin:0 0 4px;
+  }
+  .mono{font-family:'IBM Plex Mono', monospace;}
+  header.top{
+    padding:36px 5vw 22px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    flex-wrap:wrap;
+    gap:24px;
+    justify-content:space-between;
+    align-items:flex-end;
+  }
+  .brand-mark{display:flex; align-items:center; gap:14px;}
+  .brand-mark svg{flex-shrink:0;}
+  header.top h1{font-size:2.1rem; letter-spacing:0.2px;}
+  header.top p{margin:2px 0 0; color:var(--text-dim); font-size:0.95rem; max-width:44ch;}
+  .field-note{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.72rem;
+    color:var(--gold-dim);
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    margin-bottom:6px;
+  }
+  .controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+  .btn{
+    font-family:'Work Sans', sans-serif;
+    font-weight:600;
+    font-size:0.85rem;
+    padding:10px 16px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--panel-alt);
+    color:var(--text);
+    cursor:pointer;
+    transition:border-color .15s, transform .1s;
+  }
+  .btn:hover{border-color:var(--gold-dim);}
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{background:var(--gold); color:#1C2118; border-color:var(--gold);}
+  .btn.primary:hover{background:#E3B565;}
+  .btn.rust{background:var(--rust); color:#F6E9E1; border-color:var(--rust);}
+  input[type=file]{display:none;}
+  main{padding:30px 5vw;}
+  section{margin-bottom:44px;}
+  .section-head{
+    display:flex; align-items:baseline; gap:12px; margin-bottom:16px;
+    border-bottom:1px dashed var(--line); padding-bottom:10px;
+  }
+  .section-head .idx{font-family:'IBM Plex Mono',monospace; color:var(--gold-dim); font-size:0.85rem;}
+  .stat-strip{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));
+    gap:14px;
+  }
+  .stat-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px 18px;
+  }
+  .stat-card .num{font-family:'Zilla Slab', serif; font-size:1.9rem; font-weight:700; color:var(--gold);}
+  .stat-card .label{font-size:0.78rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.8px;}
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  .grid-3{display:grid; grid-template-columns:repeat(3, 1fr); gap:20px;}
+  @media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 20px;
+  }
+  table{width:100%; border-collapse:collapse; font-size:0.85rem;}
+  th,td{text-align:left; padding:7px 10px; border-bottom:1px solid var(--line);}
+  th{color:var(--gold-dim); font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.6px;}
+  td{color:var(--text);}
+  tr:hover td{background:rgba(212,162,76,0.05);}
+  .badge{
+    display:inline-block; padding:2px 8px; border-radius:20px; font-size:0.7rem;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .badge.num{background:rgba(108,147,166,0.18); color:var(--blue);}
+  .badge.cat{background:rgba(143,174,107,0.18); color:var(--green);}
+  .badge.warn{background:rgba(193,89,43,0.2); color:#E38D63;}
+  .bar-wrap{background:var(--panel-alt); border-radius:4px; height:6px; width:100%; overflow:hidden; margin-top:4px;}
+  .bar-fill{background:var(--rust); height:100%;}
+  .chart-box{height:280px; position:relative;}
+  .insight{
+    background:linear-gradient(135deg, rgba(212,162,76,0.1), rgba(193,89,43,0.08));
+    border:1px solid var(--gold-dim);
+    border-radius:var(--radius);
+    padding:18px 20px;
+    font-size:0.95rem;
+    margin-bottom:18px;
+  }
+  .insight strong{color:var(--gold);}
+  .table-scroll{max-height:360px; overflow:auto; border-radius:8px;}
+  .empty{color:var(--text-dim); font-style:italic; font-size:0.9rem; padding:20px 0;}
+  footer{padding:26px 5vw 0; color:var(--text-dim); font-size:0.78rem; border-top:1px solid var(--line); margin-top:20px;}
+  #dropzone.drag{outline:2px dashed var(--gold); outline-offset:4px;}
+</style>
+</head>
+<body id="dropzone">
+
+<header class="top">
+  <div class="brand-mark">
+    <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+      <path d="M20 36C20 36 8 29 8 18C8 10 13 4 20 4C27 4 32 10 32 18C32 29 20 36 20 36Z" stroke="#8FAE6B" stroke-width="2"/>
+      <path d="M20 34V10" stroke="#D4A24C" stroke-width="2" stroke-linecap="round"/>
+      <path d="M20 16C20 16 15 14 15 10C15 8 17 6 20 8C22 6 25 8 25 10C25 14 20 16 20 16Z" fill="#8FAE6B" opacity="0.6"/>
+    </svg>
+    <div>
+      <div class="field-note">Automated EDA · Field Ledger</div>
+      <h1>AgriPulse</h1>
+      <p>Load a farm-record CSV and get shape, quality, agronomic charts and low-yield risk flags — instantly, in-browser.</p>
+    </div>
+  </div>
+  <div class="controls">
+    <button class="btn primary" id="btnUpload">Upload CSV</button>
+    <input type="file" id="fileInput" accept=".csv">
+    <button class="btn" id="btnSample">Use Sample Data</button>
+    <button class="btn rust" id="btnExport">Export At-Risk Farms</button>
+  </div>
+</header>
+
+<main>
+
+  <section>
+    <div class="section-head"><span class="idx">01</span><h2>Overview</h2></div>
+    <div class="stat-strip" id="statStrip"></div>
+  </section>
+
+  <section>
+    <div class="section-head"><span class="idx">02</span><h2>Columns &amp; Data Types</h2></div>
+    <div class="panel">
+      <div class="table-scroll">
+        <table id="dtypeTable"><thead><tr><th>Column</th><th>Detected Type</th><th>Unique Values</th><th>Sample</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><span class="idx">03</span><h2>Missing Values</h2></div>
+    <div class="grid-2">
+      <div class="panel">
+        <div class="table-scroll">
+          <table id="missingTable"><thead><tr><th>Column</th><th>Missing</th><th>% Missing</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="chart-box"><canvas id="chartMissing"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><span class="idx">04</span><h2>Numeric Summary</h2></div>
+    <div class="panel">
+      <div class="table-scroll">
+        <table id="numericTable"><thead><tr><th>Column</th><th>Count</th><th>Mean</th><th>Std</th><th>Min</th><th>25%</th><th>50%</th><th>75%</th><th>Max</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><span class="idx">05</span><h2>Agronomic Charts</h2></div>
+    <div class="grid-3">
+      <div class="panel"><h3 style="font-size:0.95rem;">Avg. Yield by Crop</h3><div class="chart-box"><canvas id="chartYieldCrop"></canvas></div></div>
+      <div class="panel"><h3 style="font-size:0.95rem;">Rainfall vs. Yield</h3><div class="chart-box"><canvas id="chartRainYield"></canvas></div></div>
+      <div class="panel"><h3 style="font-size:0.95rem;">Avg. Yield by Season</h3><div class="chart-box"><canvas id="chartYieldSeason"></canvas></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><span class="idx">06</span><h2>Low-Yield Risk Flags <span class="mono" style="color:var(--text-dim); font-size:0.75rem;">— extra feature</span></h2></div>
+    <div class="insight" id="insightBox">Loading data…</div>
+    <div class="panel">
+      <div class="table-scroll">
+        <table id="riskTable"><thead></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  AgriPulse runs entirely client-side (no data leaves the browser). Thresholds for risk flags: rainfall &lt; 500mm, soil pH outside 5.5–7.5, or missing irrigation record, combined with bottom-quartile yield for that crop.
+</footer>
+
+<script>
+const DEFAULT_CSV = `Farm_ID,State,District,Crop,Season,Year,Area_Hectares,Rainfall_mm,Temperature_C,Soil_pH,Fertilizer_kg_per_ha,Irrigation_Type,Pesticide_Used,Yield_tons_per_ha
+FARM0001,Maharashtra,Solapur,Maize,Kharif,2022,10.37,1132.2,18.2,5.79,125.1,Rainfed,Yes,3.79
+FARM0002,Karnataka,Mysuru,Rice,Kharif,2024,7.9,1188.2,29.1,6.1,134.8,Drip,Yes,7.34
+FARM0003,Maharashtra,Solapur,Maize,Kharif,2022,11.66,803.6,25.1,6.45,141.3,Drip,No,3.37
+FARM0004,Tamil Nadu,Thanjavur,Cotton,Kharif,2024,4.25,605.9,29.8,7.49,115.4,Canal,No,0.91
+FARM0005,Tamil Nadu,Madurai,Rice,Kharif,2024,8.55,1012.9,24.0,6.86,124.7,Canal,Yes,5.81
+FARM0006,Madhya Pradesh,Indore,Groundnut,Kharif,2021,9.55,1039.4,20.4,6.48,101.2,Rainfed,Yes,1.25
+FARM0007,Uttar Pradesh,Kanpur,Maize,Kharif,2022,7.0,749.5,27.7,7.11,148.4,Canal,Yes,2.88
+FARM0008,Tamil Nadu,Coimbatore,Cotton,Kharif,2022,10.31,510.0,22.9,,125.7,Rainfed,No,0.91
+FARM0009,Tamil Nadu,Madurai,Sugarcane,Annual,2022,9.86,651.4,25.4,6.43,72.2,Canal,Yes,33.84
+FARM0010,Tamil Nadu,Coimbatore,Sugarcane,Annual,2023,5.63,820.5,25.1,6.64,52.5,Drip,No,37.68
+FARM0011,Uttar Pradesh,Varanasi,Sugarcane,Annual,2023,3.56,1239.8,25.4,7.22,82.7,Canal,No,63.0
+FARM0012,Maharashtra,Nagpur,Maize,Kharif,2021,4.02,921.3,24.3,5.69,122.9,Rainfed,Yes,3.09
+FARM0013,Maharashtra,Nagpur,Wheat,Rabi,2023,1.47,903.8,28.0,7.65,153.4,Drip,Yes,4.64
+FARM0014,Madhya Pradesh,Indore,Cotton,Kharif,2024,7.18,,29.9,6.54,61.2,Canal,Yes,0.51
+FARM0015,Punjab,Amritsar,Maize,Kharif,2022,11.29,553.1,17.4,6.89,87.5,Rainfed,Yes,1.24
+FARM0016,Uttar Pradesh,Varanasi,Wheat,Rabi,2024,2.11,539.3,19.5,6.36,117.8,Rainfed,Yes,2.0
+FARM0017,Karnataka,Hubballi,Bajra,Kharif,2021,0.93,632.4,36.6,,153.5,Canal,Yes,1.57
+FARM0018,Karnataka,Mysuru,Bajra,Kharif,2022,11.26,983.8,25.0,5.84,68.9,Borewell,No,1.2
+FARM0019,Punjab,Patiala,Wheat,Rabi,2023,4.13,915.8,25.2,7.47,137.2,Rainfed,No,3.72
+FARM0020,Tamil Nadu,Coimbatore,Wheat,Rabi,2021,10.06,796.1,25.3,,75.7,Canal,No,1.84
+FARM0021,Uttar Pradesh,Kanpur,Sugarcane,Annual,2021,0.66,1272.2,27.4,7.15,38.0,Rainfed,Yes,55.97
+FARM0022,Uttar Pradesh,Lucknow,Groundnut,Kharif,2024,8.73,452.1,27.1,6.36,106.9,Canal,No,0.63
+FARM0023,Karnataka,Belagavi,Bajra,Kharif,2024,0.79,922.7,27.8,5.94,123.6,Canal,Yes,2.13
+FARM0024,Punjab,Patiala,Maize,Kharif,2024,5.87,672.8,28.4,7.54,90.8,Rainfed,Yes,1.18
+FARM0025,Madhya Pradesh,Bhopal,Bajra,Kharif,2024,7.44,691.2,23.1,6.63,49.7,Canal,Yes,0.93
+FARM0026,Tamil Nadu,Thanjavur,Groundnut,Kharif,2024,1.71,498.5,25.3,6.94,189.1,Canal,No,0.9
+FARM0027,Karnataka,Belagavi,Rice,Kharif,2022,2.27,437.5,25.9,6.51,129.3,Drip,No,2.56
+FARM0028,Madhya Pradesh,Bhopal,Groundnut,Kharif,2022,6.3,850.0,23.8,6.92,116.1,Sprinkler,Yes,1.4
+FARM0029,Punjab,Ludhiana,Wheat,Rabi,2022,6.52,516.3,32.4,6.88,139.2,Drip,No,2.43
+FARM0030,Punjab,Patiala,Cotton,Kharif,2024,9.46,865.7,25.7,,109.9,Rainfed,Yes,1.74
+FARM0031,Madhya Pradesh,Bhopal,Maize,Kharif,2023,3.56,738.4,19.1,6.93,189.1,Canal,Yes,3.49
+FARM0032,Uttar Pradesh,Meerut,Rice,Kharif,2023,3.91,1240.0,29.6,7.91,167.1,Rainfed,No,8.53
+FARM0033,Punjab,Patiala,Soybean,Kharif,2023,7.78,,31.5,5.88,151.3,Borewell,Yes,1.73
+FARM0034,Karnataka,Belagavi,Soybean,Kharif,2023,1.47,378.4,26.7,5.88,99.3,Rainfed,No,0.8
+FARM0035,Tamil Nadu,Thanjavur,Wheat,Rabi,2022,7.29,648.7,28.4,7.51,144.4,Canal,No,2.8
+FARM0036,Tamil Nadu,Thanjavur,Soybean,Kharif,2022,7.4,672.7,29.7,5.59,179.0,Rainfed,No,2.0
+FARM0037,Punjab,Patiala,Maize,Kharif,2022,10.83,920.3,28.2,6.1,114.1,Sprinkler,No,3.02
+FARM0038,Karnataka,Mysuru,Maize,Kharif,2022,8.89,626.9,23.3,6.84,153.8,Canal,No,3.09
+FARM0039,Tamil Nadu,Thanjavur,Sugarcane,Annual,2021,10.28,,18.0,7.82,101.7,Drip,No,63.63
+FARM0040,Uttar Pradesh,Meerut,Bajra,Kharif,2022,5.59,981.9,29.4,6.89,NA,Borewell,Yes,1.03
+FARM0041,Madhya Pradesh,Jabalpur,Wheat,Rabi,2021,11.99,651.3,27.6,,129.2,Drip,Yes,2.28
+FARM0042,Tamil Nadu,Thanjavur,Groundnut,Kharif,2021,10.97,1006.4,25.8,6.62,153.2,Rainfed,Yes,1.59
+FARM0043,Punjab,Patiala,Rice,Kharif,2021,9.71,764.5,27.9,7.46,173.1,Drip,Yes,4.28
+FARM0044,Madhya Pradesh,Bhopal,Soybean,Kharif,2023,7.75,598.8,24.3,,84.5,,No,0.96
+FARM0045,Madhya Pradesh,Bhopal,Soybean,Kharif,2021,7.59,992.4,26.4,5.42,157.1,Drip,No,2.47
+FARM0046,Karnataka,Mysuru,Soybean,Kharif,2024,7.82,948.6,28.6,7.62,106.3,Rainfed,Yes,1.93
+FARM0047,Uttar Pradesh,Varanasi,Rice,Kharif,2021,6.35,954.6,35.8,8.15,122.8,Canal,Yes,4.92
+FARM0048,Madhya Pradesh,Bhopal,Sugarcane,Annual,2023,5.24,600.0,19.8,5.25,75.3,Drip,Yes,30.08
+FARM0049,Maharashtra,Pune,Wheat,Rabi,2023,7.01,727.9,25.7,6.83,144.8,Rainfed,Yes,3.63
+FARM0050,Karnataka,Mysuru,Soybean,Kharif,2022,6.4,1280.0,27.4,7.11,117.7,Rainfed,Yes,2.25
+FARM0051,Karnataka,Hubballi,Sugarcane,Annual,2022,1.83,1049.7,31.9,6.96,108.6,Canal,Yes,81.06
+FARM0052,Maharashtra,Solapur,Bajra,Kharif,2021,10.01,401.5,33.1,7.33,91.2,Drip,No,0.35
+FARM0053,Maharashtra,Kolhapur,Sugarcane,Annual,2024,4.08,989.5,20.0,6.49,124.0,Drip,Yes,102.91
+FARM0054,Uttar Pradesh,Lucknow,Maize,Kharif,2021,10.12,1338.7,22.6,6.08,173.4,Drip,Yes,5.96
+FARM0055,Punjab,Ludhiana,Groundnut,Kharif,2024,5.49,1319.4,25.4,6.04,102.1,Drip,Yes,1.17
+FARM0056,Punjab,Amritsar,Bajra,Kharif,2023,6.17,614.0,19.4,6.12,129.9,Rainfed,No,1.12
+FARM0057,Karnataka,Belagavi,Maize,Kharif,2022,6.7,1048.8,28.7,7.09,131.9,Borewell,No,3.71
+FARM0058,Punjab,Amritsar,Wheat,Rabi,2024,4.42,583.4,26.7,6.93,122.0,Sprinkler,Yes,2.39
+FARM0059,Punjab,Ludhiana,Soybean,Kharif,2024,5.65,906.4,20.5,6.65,130.5,Rainfed,No,2.23
+FARM0060,Madhya Pradesh,Bhopal,Bajra,Kharif,2022,9.26,959.0,16.2,,108.2,Borewell,No,1.61
+FARM0061,Madhya Pradesh,Bhopal,Maize,Kharif,2023,8.02,1333.3,21.5,6.87,192.9,Rainfed,Yes,4.86
+FARM0062,Punjab,Ludhiana,Soybean,Kharif,2024,6.13,1093.8,28.1,5.46,140.6,Rainfed,Yes,3.03
+FARM0063,Karnataka,Hubballi,Cotton,Kharif,2024,9.96,984.4,19.4,7.08,78.6,Rainfed,No,0.96
+FARM0064,Maharashtra,Kolhapur,Maize,Kharif,2023,9.71,922.5,24.2,,102.4,Drip,No,2.5
+FARM0065,Karnataka,Belagavi,Groundnut,Kharif,2022,10.8,1258.8,22.3,5.01,184.4,Borewell,Yes,1.92
+FARM0066,Uttar Pradesh,Meerut,Wheat,Rabi,2022,10.7,516.0,29.6,7.07,60.2,Borewell,Yes,1.39
+FARM0067,Madhya Pradesh,Bhopal,Soybean,Kharif,2021,7.11,330.8,27.7,6.43,193.9,Drip,Yes,1.47
+FARM0068,Uttar Pradesh,Lucknow,Soybean,Kharif,2021,5.71,903.2,32.5,6.47,52.3,Rainfed,Yes,1.08
+FARM0069,Uttar Pradesh,Varanasi,Sugarcane,Annual,2021,4.24,994.6,24.6,4.9,151.4,Rainfed,Yes,92.05
+FARM0070,Punjab,Ludhiana,Rice,Kharif,2021,10.55,965.5,28.9,6.97,113.3,Canal,No,4.85
+FARM0071,Karnataka,Hubballi,Cotton,Kharif,2024,10.88,719.4,24.8,,179.9,Rainfed,Yes,1.57
+FARM0072,Tamil Nadu,Madurai,Rice,Kharif,2021,11.54,602.0,23.5,,81.5,Canal,Yes,1.82
+FARM0073,Maharashtra,Nashik,Groundnut,Kharif,2021,4.92,1164.8,22.6,6.06,142.3,Canal,Yes,2.13
+FARM0074,Punjab,Ludhiana,Sugarcane,Annual,2024,0.51,786.8,21.5,5.61,147.4,Rainfed,Yes,72.45
+FARM0075,Punjab,Ludhiana,Soybean,Kharif,2021,6.02,573.1,33.6,6.9,150.7,Drip,No,1.35
+FARM0076,Punjab,Ludhiana,Soybean,Kharif,2021,2.09,933.4,27.7,7.24,152.3,Drip,Yes,1.82
+FARM0077,Maharashtra,Nagpur,Rice,Kharif,2023,10.27,879.7,31.2,7.96,140.7,Rainfed,Yes,4.18
+FARM0078,Punjab,Patiala,Soybean,Kharif,2022,7.44,1385.6,32.1,6.06,154.2,Rainfed,Yes,3.47
+FARM0079,Karnataka,Mysuru,Maize,Kharif,2022,1.4,952.2,19.0,6.76,97.8,Rainfed,No,3.12
+FARM0080,Madhya Pradesh,Indore,Wheat,Rabi,2024,7.33,853.6,27.9,5.93,135.9,,Yes,2.93
+FARM0081,Tamil Nadu,Coimbatore,Soybean,Kharif,2024,7.22,853.4,28.1,6.73,111.9,Rainfed,Yes,1.71
+FARM0082,Uttar Pradesh,Kanpur,Rice,Kharif,2022,8.13,314.0,26.4,7.4,162.4,Borewell,Yes,2.65
+FARM0083,Punjab,Amritsar,Soybean,Kharif,2022,8.29,,31.9,6.61,70.2,Canal,Yes,1.62
+FARM0084,Maharashtra,Solapur,Cotton,Kharif,2023,5.19,661.6,28.4,6.42,129.8,Drip,Yes,1.16
+FARM0085,Madhya Pradesh,Indore,Bajra,Kharif,2024,10.99,501.4,17.5,5.4,121.2,Canal,No,0.82
+FARM0086,Karnataka,Hubballi,Soybean,Kharif,2024,7.05,511.7,25.3,6.17,84.2,Drip,No,0.92
+FARM0087,Uttar Pradesh,Lucknow,Rice,Kharif,2024,4.84,1376.1,26.6,6.79,134.6,Rainfed,Yes,7.39
+FARM0088,Maharashtra,Solapur,Soybean,Kharif,2024,5.88,1122.6,27.1,6.9,120.6,Sprinkler,Yes,2.57
+FARM0089,Maharashtra,Kolhapur,Maize,Kharif,2021,1.64,832.5,27.4,6.21,153.2,Sprinkler,Yes,3.37
+FARM0090,Uttar Pradesh,Meerut,Rice,Kharif,2021,6.04,1067.3,27.3,5.38,41.7,Canal,No,2.92
+FARM0091,Punjab,Patiala,Groundnut,Kharif,2024,11.82,516.7,21.7,5.93,131.6,Canal,Yes,0.76
+FARM0092,Madhya Pradesh,Jabalpur,Maize,Kharif,2023,6.74,727.5,27.2,6.48,162.0,Rainfed,Yes,2.89
+FARM0093,Tamil Nadu,Madurai,Groundnut,Kharif,2022,9.24,805.8,34.1,6.26,202.4,Borewell,Yes,1.29
+FARM0094,Punjab,Patiala,Soybean,Kharif,2021,5.26,1016.7,24.2,7.39,166.3,Borewell,Yes,2.43
+FARM0095,Madhya Pradesh,Indore,Cotton,Kharif,2021,2.35,589.9,27.5,6.3,113.4,Canal,Yes,1.01
+FARM0096,Madhya Pradesh,Bhopal,Cotton,Kharif,2021,1.95,984.5,32.2,7.85,132.4,Rainfed,Yes,1.57
+FARM0097,Tamil Nadu,Coimbatore,Sugarcane,Annual,2021,11.04,1115.9,29.2,7.54,131.6,Rainfed,No,107.38
+FARM0098,Maharashtra,Kolhapur,Groundnut,Kharif,2023,5.89,985.5,29.1,5.89,91.5,Canal,Yes,1.0
+FARM0099,Maharashtra,Solapur,Maize,Kharif,2024,2.94,889.3,22.5,6.62,118.6,Borewell,Yes,2.88
+FARM0100,Uttar Pradesh,Meerut,Groundnut,Kharif,2021,2.25,818.1,28.0,7.13,80.0,Rainfed,No,0.87
+FARM0101,Karnataka,Mysuru,Wheat,Rabi,2022,11.43,390.8,28.0,7.21,135.0,Drip,No,1.41
+FARM0102,Madhya Pradesh,Jabalpur,Cotton,Kharif,2024,6.61,705.2,30.9,7.74,191.8,Rainfed,Yes,1.53
+FARM0103,Maharashtra,Solapur,Soybean,Kharif,2023,10.93,1097.1,26.7,6.19,103.4,Canal,Yes,2.06
+FARM0104,Punjab,Patiala,Rice,Kharif,2023,8.12,963.7,21.4,,100.0,Borewell,No,3.26
+FARM0105,Punjab,Ludhiana,Groundnut,Kharif,2022,2.09,1035.9,28.5,6.92,136.4,Rainfed,No,1.26
+FARM0106,Karnataka,Mysuru,Maize,Kharif,2022,7.69,1163.7,32.3,6.84,100.0,Drip,No,3.01
+FARM0107,Tamil Nadu,Madurai,Cotton,Kharif,2022,11.26,1053.2,22.7,,147.9,Rainfed,Yes,2.06
+FARM0108,Uttar Pradesh,Varanasi,Bajra,Kharif,2024,10.2,981.3,21.4,6.56,124.4,Canal,Yes,1.52
+FARM0109,Karnataka,Mysuru,Maize,Kharif,2022,3.46,983.4,26.3,7.72,101.7,Borewell,Yes,2.37
+FARM0110,Maharashtra,Pune,Sugarcane,Annual,2024,10.15,826.8,26.1,5.92,110.8,Borewell,Yes,59.64
+FARM0111,Maharashtra,Nagpur,Sugarcane,Annual,2023,11.23,1280.6,28.1,6.59,137.3,Canal,No,126.01
+FARM0112,Uttar Pradesh,Lucknow,Maize,Kharif,2024,2.53,767.0,24.3,6.71,151.8,Rainfed,No,3.0
+FARM0113,Maharashtra,Nagpur,Wheat,Rabi,2021,8.87,1142.1,32.6,7.49,144.6,Drip,Yes,5.07
+FARM0114,Punjab,Patiala,Maize,Kharif,2024,9.94,1241.1,30.8,7.74,109.1,Canal,Yes,3.23
+FARM0115,Karnataka,Hubballi,Bajra,Kharif,2021,2.27,955.6,22.6,,120.1,Canal,Yes,1.6
+FARM0116,Uttar Pradesh,Kanpur,Maize,Kharif,2024,2.43,776.8,17.6,6.07,109.5,Borewell,Yes,2.72
+FARM0117,Karnataka,Hubballi,Soybean,Kharif,2022,9.15,823.4,27.0,7.9,27.2,Sprinkler,No,0.92
+FARM0118,Tamil Nadu,Coimbatore,Groundnut,Kharif,2021,2.53,1155.7,31.6,6.83,158.5,Drip,Yes,2.02
+FARM0119,Tamil Nadu,Madurai,Rice,Kharif,2024,11.72,,20.6,5.87,105.5,Canal,Yes,1.49
+FARM0120,Madhya Pradesh,Bhopal,Sugarcane,Annual,2024,8.67,726.5,25.4,5.9,43.7,,No,33.61
+FARM0121,Maharashtra,Kolhapur,Cotton,Kharif,2023,4.93,959.9,28.9,5.78,154.2,Rainfed,Yes,2.35
+FARM0122,Maharashtra,Pune,Soybean,Kharif,2024,7.93,1033.9,26.4,7.77,160.3,Borewell,Yes,2.94
+FARM0123,Uttar Pradesh,Kanpur,Sugarcane,Annual,2021,8.31,1295.5,22.2,5.77,100.6,Sprinkler,No,85.36
+FARM0124,Punjab,Ludhiana,Cotton,Kharif,2022,1.14,1534.5,28.3,7.32,100.4,Borewell,Yes,1.6
+FARM0125,Madhya Pradesh,Indore,Wheat,Rabi,2021,7.63,491.4,33.0,6.67,171.6,Rainfed,Yes,2.6
+FARM0126,Punjab,Amritsar,Wheat,Rabi,2022,11.41,1017.9,29.5,6.32,75.1,Canal,Yes,2.39
+FARM0127,Madhya Pradesh,Bhopal,Sugarcane,Annual,2021,4.19,1035.5,34.0,7.59,79.9,Canal,Yes,54.21
+FARM0128,Madhya Pradesh,Bhopal,Sugarcane,Annual,2024,11.23,798.5,20.0,7.38,180.7,Canal,Yes,91.99
+FARM0129,Uttar Pradesh,Meerut,Bajra,Kharif,2022,4.85,1371.9,24.8,7.4,123.9,Sprinkler,No,1.94
+FARM0130,Karnataka,Belagavi,Soybean,Kharif,2024,11.17,1045.1,29.7,7.78,178.0,Canal,Yes,2.85
+FARM0131,Tamil Nadu,Coimbatore,Soybean,Kharif,2021,8.32,959.1,26.0,7.54,33.2,Canal,Yes,1.29
+FARM0132,Karnataka,Hubballi,Bajra,Kharif,2022,10.61,1451.1,30.7,6.82,102.4,Rainfed,Yes,1.33
+FARM0133,Punjab,Patiala,Wheat,Rabi,2024,10.34,502.8,22.7,6.74,36.6,Borewell,Yes,1.21
+FARM0134,Karnataka,Hubballi,Maize,Kharif,2023,5.39,50.0,25.4,5.87,152.2,Borewell,Yes,1.83
+FARM0135,Madhya Pradesh,Jabalpur,Wheat,Rabi,2021,6.49,404.5,32.4,6.17,97.6,Canal,Yes,1.03
+FARM0136,Karnataka,Mysuru,Bajra,Kharif,2023,2.96,812.9,30.3,5.39,77.0,Borewell,No,0.88
+FARM0137,Uttar Pradesh,Varanasi,Rice,Kharif,2021,7.99,1663.2,26.0,6.14,137.1,Drip,No,6.36
+FARM0138,Uttar Pradesh,Varanasi,Maize,Kharif,2021,8.62,1124.8,26.5,6.52,142.5,Borewell,No,4.74
+FARM0139,Tamil Nadu,Coimbatore,Maize,Kharif,2023,11.03,726.9,25.9,6.44,156.7,Borewell,Yes,3.54
+FARM0140,Karnataka,Belagavi,Rice,Kharif,2024,1.58,1223.7,31.3,5.64,153.2,Borewell,Yes,5.87
+FARM0141,Tamil Nadu,Thanjavur,Cotton,Kharif,2023,6.75,937.4,33.6,7.56,5.3,Canal,Yes,0.95
+FARM0142,Punjab,Amritsar,Wheat,Rabi,2021,1.39,950.9,22.9,6.23,179.1,Drip,Yes,4.81
+FARM0143,Punjab,Patiala,Groundnut,Kharif,2021,6.43,1022.7,20.7,7.53,107.0,Sprinkler,Yes,1.17
+FARM0144,Maharashtra,Nagpur,Cotton,Kharif,2024,6.68,847.4,29.3,6.41,209.2,Borewell,Yes,2.37
+FARM0145,Maharashtra,Nashik,Sugarcane,Annual,2021,5.54,1141.3,27.1,6.55,111.6,Sprinkler,No,113.61
+FARM0146,Punjab,Patiala,Rice,Kharif,2022,3.13,1046.4,30.4,6.51,82.8,Drip,Yes,2.98
+FARM0147,Maharashtra,Nagpur,Bajra,Kharif,2022,11.94,475.8,32.0,6.23,134.4,Rainfed,Yes,1.1
+FARM0148,Karnataka,Belagavi,Soybean,Kharif,2024,5.89,758.0,24.3,6.47,140.4,Rainfed,Yes,1.88
+FARM0149,Uttar Pradesh,Kanpur,Rice,Kharif,2024,7.76,1385.6,28.6,7.37,NA,Canal,No,4.55
+FARM0150,Uttar Pradesh,Kanpur,Wheat,Rabi,2023,5.79,421.9,19.0,6.78,165.0,Rainfed,No,1.48
+FARM0151,Madhya Pradesh,Indore,Soybean,Kharif,2021,11.49,732.8,34.7,7.01,142.5,Borewell,No,1.94
+FARM0152,Tamil Nadu,Coimbatore,Groundnut,Kharif,2022,6.0,948.5,27.8,6.27,119.1,Rainfed,Yes,1.19
+FARM0153,Uttar Pradesh,Meerut,Rice,Kharif,2024,9.1,1063.6,21.7,6.3,95.0,Canal,Yes,4.43
+FARM0154,Uttar Pradesh,Meerut,Maize,Kharif,2021,9.15,1449.3,27.6,6.75,141.9,Canal,Yes,3.58
+FARM0155,Karnataka,Hubballi,Wheat,Rabi,2024,6.23,755.4,18.3,5.81,10.0,,No,1.58
+FARM0156,Uttar Pradesh,Meerut,Groundnut,Kharif,2021,0.68,209.6,29.8,7.09,132.4,Rainfed,Yes,0.57
+FARM0157,Madhya Pradesh,Indore,Rice,Kharif,2024,10.25,570.9,33.8,6.52,153.6,Canal,Yes,3.7
+FARM0158,Karnataka,Hubballi,Sugarcane,Annual,2022,6.91,1015.4,28.8,5.6,91.0,Borewell,No,62.86
+FARM0159,Maharashtra,Solapur,Maize,Kharif,2021,2.52,1092.7,26.3,6.43,125.6,Rainfed,Yes,3.35
+FARM0160,Tamil Nadu,Coimbatore,Cotton,Kharif,2024,3.54,1068.9,19.9,6.72,111.2,Rainfed,No,1.83
+FARM0161,Tamil Nadu,Coimbatore,Maize,Kharif,2021,7.07,185.7,28.6,7.53,113.9,Borewell,Yes,1.16
+FARM0162,Uttar Pradesh,Kanpur,Rice,Kharif,2022,2.67,,25.0,5.73,63.6,Rainfed,No,1.46
+FARM0163,Maharashtra,Nagpur,Maize,Kharif,2022,11.12,1323.3,22.2,6.66,165.3,Canal,Yes,4.32
+FARM0164,Uttar Pradesh,Meerut,Rice,Kharif,2022,9.65,784.7,25.3,6.9,109.9,Canal,No,3.61
+FARM0165,Karnataka,Mysuru,Bajra,Kharif,2021,10.24,947.2,23.6,7.1,121.9,Rainfed,No,1.88
+FARM0166,Karnataka,Hubballi,Rice,Kharif,2024,3.12,962.5,31.9,5.85,86.8,Rainfed,No,3.39
+FARM0167,Maharashtra,Kolhapur,Wheat,Rabi,2023,5.57,852.5,26.1,5.67,140.1,Rainfed,Yes,3.3
+FARM0168,Tamil Nadu,Coimbatore,Cotton,Kharif,2023,6.31,1200.9,26.2,6.21,99.7,Sprinkler,No,1.93
+FARM0169,Punjab,Amritsar,Groundnut,Kharif,2021,9.65,322.1,30.4,6.79,215.5,Canal,Yes,0.79
+FARM0170,Maharashtra,Kolhapur,Rice,Kharif,2021,5.24,850.6,28.3,6.21,116.4,Borewell,Yes,4.21
+FARM0171,Punjab,Patiala,Rice,Kharif,2022,7.47,959.4,23.7,6.5,60.0,Rainfed,Yes,2.77
+FARM0172,Uttar Pradesh,Lucknow,Sugarcane,Annual,2022,10.45,924.4,26.4,7.31,98.6,Rainfed,No,64.13
+FARM0173,Punjab,Patiala,Maize,Kharif,2024,2.98,973.1,24.9,8.36,50.5,Drip,No,1.47
+FARM0174,Maharashtra,Solapur,Cotton,Kharif,2023,6.61,1420.9,25.0,6.88,161.0,Borewell,Yes,2.63
+FARM0175,Tamil Nadu,Madurai,Rice,Kharif,2021,11.68,888.0,24.4,6.33,144.3,Sprinkler,Yes,6.1
+FARM0176,Uttar Pradesh,Lucknow,Wheat,Rabi,2024,1.35,879.3,22.8,6.33,122.9,Rainfed,Yes,3.31
+FARM0177,Uttar Pradesh,Kanpur,Bajra,Kharif,2023,5.65,1124.4,20.8,6.57,87.2,Canal,Yes,1.39
+FARM0178,Madhya Pradesh,Jabalpur,Maize,Kharif,2022,8.39,617.6,24.4,6.92,100.3,Sprinkler,No,1.54
+FARM0179,Maharashtra,Pune,Bajra,Kharif,2023,3.83,1038.6,34.7,8.29,78.8,Drip,No,0.9
+FARM0180,Karnataka,Hubballi,Soybean,Kharif,2021,5.64,806.7,21.5,7.29,83.3,Rainfed,No,1.11
+FARM0181,Tamil Nadu,Madurai,Soybean,Kharif,2022,7.63,939.1,20.9,6.85,75.1,Rainfed,Yes,1.4
+FARM0182,Madhya Pradesh,Bhopal,Soybean,Kharif,2024,6.18,1213.9,32.0,5.59,132.1,Sprinkler,Yes,2.17
+FARM0183,Karnataka,Mysuru,Cotton,Kharif,2024,8.93,752.3,25.5,6.6,97.5,Sprinkler,Yes,1.14
+FARM0184,Uttar Pradesh,Kanpur,Cotton,Kharif,2022,9.24,273.7,29.1,6.7,121.6,Borewell,Yes,0.61
+FARM0185,Madhya Pradesh,Indore,Cotton,Kharif,2022,3.52,711.4,30.0,7.35,139.4,Rainfed,No,1.08
+FARM0186,Punjab,Ludhiana,Sugarcane,Annual,2023,10.08,1052.1,30.9,7.79,85.0,Borewell,Yes,67.0
+FARM0187,Maharashtra,Pune,Maize,Kharif,2023,6.95,876.4,28.0,6.52,179.1,Canal,Yes,3.61
+FARM0188,Uttar Pradesh,Lucknow,Soybean,Kharif,2024,5.63,238.7,27.1,5.92,104.6,Canal,No,0.73
+FARM0189,Tamil Nadu,Coimbatore,Maize,Kharif,2021,1.13,642.4,26.2,7.43,135.7,Rainfed,Yes,2.47
+FARM0190,Uttar Pradesh,Lucknow,Sugarcane,Annual,2024,10.77,897.2,26.1,7.17,105.2,Sprinkler,No,75.65
+FARM0191,Maharashtra,Solapur,Rice,Kharif,2023,11.46,301.5,30.3,7.97,NA,Sprinkler,Yes,2.72
+FARM0192,Uttar Pradesh,Kanpur,Cotton,Kharif,2021,5.55,930.0,22.2,6.84,57.6,Rainfed,Yes,1.15
+FARM0193,Karnataka,Mysuru,Maize,Kharif,2021,0.99,675.5,20.0,7.02,102.0,Borewell,Yes,1.75
+FARM0194,Karnataka,Hubballi,Soybean,Kharif,2021,11.14,501.7,27.1,6.8,101.2,Borewell,Yes,0.84
+FARM0195,Madhya Pradesh,Indore,Wheat,Rabi,2024,7.56,50.0,24.2,7.42,107.3,Rainfed,No,1.15
+FARM0196,Punjab,Patiala,Soybean,Kharif,2022,6.36,492.3,24.4,5.99,154.6,Sprinkler,Yes,1.08
+FARM0197,Karnataka,Hubballi,Soybean,Kharif,2023,2.98,1331.3,26.9,5.89,92.9,Rainfed,Yes,1.66
+FARM0198,Maharashtra,Solapur,Maize,Kharif,2024,2.23,309.1,23.6,6.06,85.2,Canal,Yes,1.0
+FARM0199,Karnataka,Mysuru,Wheat,Rabi,2024,6.48,542.6,31.1,5.86,108.5,Drip,Yes,1.79
+FARM0200,Punjab,Ludhiana,Cotton,Kharif,2021,8.41,995.5,28.1,6.64,102.8,Canal,Yes,1.54
+FARM0201,Uttar Pradesh,Lucknow,Maize,Kharif,2023,4.8,1081.0,18.5,6.85,183.0,Canal,No,4.76
+FARM0202,Maharashtra,Pune,Groundnut,Kharif,2023,7.33,763.0,27.9,6.16,87.7,Drip,No,0.84
+FARM0203,Punjab,Ludhiana,Bajra,Kharif,2023,9.28,967.6,28.4,6.64,98.8,Borewell,Yes,1.34
+FARM0204,Tamil Nadu,Madurai,Soybean,Kharif,2021,4.37,1186.8,26.6,5.92,NA,Canal,No,2.79
+FARM0205,Punjab,Amritsar,Wheat,Rabi,2021,1.09,1327.1,27.7,6.68,93.6,Canal,Yes,3.64
+FARM0206,Tamil Nadu,Thanjavur,Bajra,Kharif,2022,6.3,450.0,20.4,7.1,15.9,Canal,No,0.44
+FARM0207,Punjab,Ludhiana,Maize,Kharif,2022,0.86,884.1,30.3,6.38,159.9,Rainfed,Yes,4.02
+FARM0208,Uttar Pradesh,Meerut,Cotton,Kharif,2023,5.86,436.3,22.5,7.16,139.9,Borewell,Yes,0.78
+FARM0209,Karnataka,Mysuru,Soybean,Kharif,2021,3.24,959.9,29.6,6.35,47.6,Rainfed,No,1.11
+FARM0210,Uttar Pradesh,Meerut,Soybean,Kharif,2021,6.47,757.3,26.2,7.38,118.7,Borewell,Yes,1.52
+FARM0211,Tamil Nadu,Coimbatore,Groundnut,Kharif,2021,3.65,866.9,21.2,6.68,122.2,Canal,Yes,1.15
+FARM0212,Karnataka,Belagavi,Rice,Kharif,2021,9.2,1156.7,30.5,,101.3,Canal,No,5.25
+FARM0213,Madhya Pradesh,Jabalpur,Sugarcane,Annual,2024,5.5,878.4,30.5,7.31,87.8,Drip,No,65.54
+FARM0214,Maharashtra,Nashik,Cotton,Kharif,2023,0.89,766.1,24.7,7.68,78.1,Drip,Yes,0.87
+FARM0215,Tamil Nadu,Coimbatore,Maize,Kharif,2022,3.55,996.8,25.8,6.74,124.3,Borewell,Yes,3.78
+FARM0216,Madhya Pradesh,Bhopal,Wheat,Rabi,2022,3.46,841.6,27.9,8.24,99.0,Canal,Yes,2.54
+FARM0217,Madhya Pradesh,Jabalpur,Wheat,Rabi,2024,11.63,610.4,25.4,6.87,153.9,Borewell,Yes,3.29
+FARM0218,Maharashtra,Kolhapur,Bajra,Kharif,2021,6.98,634.2,23.9,6.04,157.5,Drip,Yes,1.45
+FARM0219,Maharashtra,Solapur,Sugarcane,Annual,2021,11.28,917.3,29.7,6.93,87.6,Rainfed,Yes,54.18
+FARM0220,Madhya Pradesh,Indore,Maize,Kharif,2024,5.74,,29.9,7.12,169.9,Drip,No,3.99
+FARM0221,Uttar Pradesh,Meerut,Cotton,Kharif,2022,5.7,760.1,21.5,6.93,122.1,Rainfed,Yes,1.49
+FARM0222,Maharashtra,Solapur,Wheat,Rabi,2022,8.04,291.3,22.5,5.48,120.7,Drip,Yes,1.39
+FARM0223,Tamil Nadu,Madurai,Sugarcane,Annual,2022,1.2,550.3,27.2,6.82,45.7,Canal,Yes,29.65
+FARM0224,Punjab,Amritsar,Maize,Kharif,2023,9.38,877.2,29.7,7.46,108.2,Borewell,Yes,2.62
+FARM0225,Madhya Pradesh,Bhopal,Bajra,Kharif,2023,11.85,1237.5,35.0,6.09,120.6,Rainfed,No,2.06
+FARM0226,Tamil Nadu,Thanjavur,Soybean,Kharif,2023,7.54,875.8,23.4,5.93,129.4,Rainfed,No,2.15
+FARM0227,Madhya Pradesh,Bhopal,Sugarcane,Annual,2022,2.66,,34.1,6.05,78.2,Borewell,Yes,26.52
+FARM0228,Punjab,Ludhiana,Rice,Kharif,2024,8.64,431.9,31.2,7.04,95.2,Rainfed,Yes,1.53
+FARM0229,Tamil Nadu,Thanjavur,Bajra,Kharif,2024,9.2,1052.5,16.3,7.42,72.7,Rainfed,Yes,1.09
+FARM0230,Karnataka,Hubballi,Soybean,Kharif,2024,1.41,891.5,26.1,7.03,151.6,Sprinkler,Yes,2.35
+FARM0231,Karnataka,Hubballi,Groundnut,Kharif,2021,1.27,1039.4,31.1,6.79,5.0,Sprinkler,Yes,1.11
+FARM0232,Uttar Pradesh,Meerut,Groundnut,Kharif,2023,4.83,1181.5,28.2,7.02,134.5,,Yes,2.4
+FARM0233,Karnataka,Belagavi,Cotton,Kharif,2021,1.3,1210.8,25.1,7.52,157.1,Borewell,Yes,2.43
+FARM0234,Punjab,Ludhiana,Bajra,Kharif,2021,10.32,50.0,25.0,6.96,100.3,Canal,No,0.62
+FARM0235,Uttar Pradesh,Lucknow,Soybean,Kharif,2024,1.1,1260.6,27.3,7.05,134.7,Canal,Yes,2.99
+FARM0236,Uttar Pradesh,Kanpur,Cotton,Kharif,2022,4.26,1192.1,27.1,5.03,140.7,Borewell,Yes,2.73
+FARM0237,Uttar Pradesh,Kanpur,Bajra,Kharif,2024,3.23,928.2,26.8,6.36,123.4,Borewell,No,1.87
+FARM0238,Maharashtra,Nashik,Groundnut,Kharif,2023,9.19,233.6,26.2,7.27,81.2,Canal,Yes,0.37
+FARM0239,Uttar Pradesh,Kanpur,Soybean,Kharif,2023,9.61,838.8,27.9,5.87,32.5,Rainfed,Yes,1.11
+FARM0240,Karnataka,Hubballi,Soybean,Kharif,2023,11.71,744.3,29.2,8.47,179.2,Sprinkler,Yes,1.74
+FARM0241,Tamil Nadu,Thanjavur,Groundnut,Kharif,2021,2.78,815.6,34.2,6.45,22.4,Drip,Yes,0.66
+FARM0242,Punjab,Patiala,Wheat,Rabi,2024,8.76,390.1,24.7,7.18,95.4,Rainfed,Yes,1.3
+FARM0243,Madhya Pradesh,Jabalpur,Sugarcane,Annual,2024,2.34,352.0,28.4,6.08,73.6,Drip,Yes,22.67
+FARM0244,Madhya Pradesh,Bhopal,Cotton,Kharif,2023,8.78,934.4,23.9,6.09,54.1,Canal,No,0.98
+FARM0245,Karnataka,Hubballi,Cotton,Kharif,2021,7.31,339.2,20.5,7.48,174.3,,Yes,0.89
+FARM0246,Tamil Nadu,Thanjavur,Wheat,Rabi,2023,6.48,1315.0,25.0,,165.4,Canal,Yes,5.3
+FARM0247,Tamil Nadu,Coimbatore,Bajra,Kharif,2021,4.39,544.5,27.5,6.53,81.7,Drip,No,0.53
+FARM0248,Punjab,Amritsar,Rice,Kharif,2021,11.12,871.0,29.6,6.02,149.6,Borewell,Yes,7.05
+FARM0249,Karnataka,Hubballi,Groundnut,Kharif,2024,10.04,689.5,25.2,7.08,86.9,Rainfed,Yes,0.71
+FARM0250,Madhya Pradesh,Bhopal,Groundnut,Kharif,2021,1.61,472.2,21.1,6.59,72.4,Rainfed,Yes,0.38
+FARM0251,Uttar Pradesh,Kanpur,Groundnut,Kharif,2022,7.7,711.7,25.1,6.93,143.4,Borewell,Yes,1.22
+FARM0252,Karnataka,Mysuru,Soybean,Kharif,2023,0.69,,23.0,6.85,118.6,Drip,Yes,2.52
+FARM0253,Maharashtra,Nagpur,Soybean,Kharif,2022,3.37,918.9,27.0,7.27,91.9,Canal,Yes,1.34
+FARM0254,Punjab,Amritsar,Wheat,Rabi,2023,11.43,685.6,32.5,7.09,130.0,Canal,Yes,2.82
+FARM0255,Karnataka,Hubballi,Wheat,Rabi,2023,6.44,1121.6,25.6,6.28,188.3,Rainfed,Yes,5.91
+FARM0256,Karnataka,Mysuru,Maize,Kharif,2024,10.01,1016.6,19.3,6.55,191.3,Drip,Yes,4.78
+FARM0257,Punjab,Patiala,Cotton,Kharif,2021,2.74,829.0,25.3,7.46,98.3,Canal,No,1.26
+FARM0258,Karnataka,Hubballi,Groundnut,Kharif,2023,1.93,589.0,23.1,5.56,144.6,Borewell,Yes,1.03
+FARM0259,Tamil Nadu,Thanjavur,Soybean,Kharif,2022,9.16,703.9,25.6,8.11,50.6,Rainfed,No,0.66
+FARM0260,Tamil Nadu,Thanjavur,Soybean,Kharif,2022,9.39,736.0,17.6,7.29,177.4,Borewell,No,2.09
+FARM0261,Tamil Nadu,Thanjavur,Cotton,Kharif,2021,11.22,567.5,27.9,7.01,47.6,Canal,Yes,0.78
+FARM0262,Karnataka,Mysuru,Groundnut,Kharif,2024,7.75,964.4,23.3,6.03,170.7,Borewell,No,1.58
+FARM0263,Madhya Pradesh,Jabalpur,Bajra,Kharif,2023,10.42,1148.3,27.4,7.69,132.4,Rainfed,No,1.86
+FARM0264,Punjab,Amritsar,Rice,Kharif,2024,9.06,603.2,32.6,6.9,43.4,Drip,No,1.68
+FARM0265,Madhya Pradesh,Bhopal,Bajra,Kharif,2022,3.33,580.8,22.5,6.56,153.1,Rainfed,Yes,1.06
+FARM0266,Karnataka,Mysuru,Cotton,Kharif,2022,5.93,646.3,27.0,7.35,89.2,Rainfed,No,0.77
+FARM0267,Karnataka,Hubballi,Cotton,Kharif,2021,7.2,803.5,33.1,7.73,87.3,Canal,No,1.0
+FARM0268,Uttar Pradesh,Meerut,Wheat,Rabi,2024,11.85,1212.2,25.5,6.55,146.6,Rainfed,Yes,5.84
+FARM0269,Madhya Pradesh,Jabalpur,Soybean,Kharif,2023,5.89,803.1,34.4,6.34,131.6,Borewell,Yes,1.7
+FARM0270,Madhya Pradesh,Indore,Wheat,Rabi,2024,3.1,843.8,24.4,6.89,82.0,Rainfed,Yes,2.22
+FARM0271,Madhya Pradesh,Bhopal,Sugarcane,Annual,2021,9.02,723.2,27.5,6.42,109.1,Drip,Yes,55.37
+FARM0272,Maharashtra,Pune,Soybean,Kharif,2022,5.79,778.1,28.6,7.8,140.3,Drip,Yes,1.92
+FARM0273,Punjab,Patiala,Groundnut,Kharif,2022,9.5,404.3,27.6,5.47,110.4,Sprinkler,No,0.41
+FARM0274,Maharashtra,Nashik,Soybean,Kharif,2024,9.67,1269.7,31.3,7.05,125.8,Rainfed,Yes,2.39
+FARM0275,Karnataka,Belagavi,Wheat,Rabi,2021,11.37,913.3,26.2,6.98,5.5,Sprinkler,No,1.96
+FARM0276,Maharashtra,Nashik,Rice,Kharif,2024,4.58,807.6,27.3,6.78,126.5,Drip,Yes,3.72
+FARM0277,Punjab,Amritsar,Cotton,Kharif,2021,8.46,674.4,25.3,6.07,113.2,Borewell,No,0.98
+FARM0278,Punjab,Patiala,Groundnut,Kharif,2024,7.17,842.3,25.2,6.04,110.6,Borewell,Yes,1.29
+FARM0279,Uttar Pradesh,Kanpur,Soybean,Kharif,2021,3.31,1155.9,32.2,7.43,101.2,Drip,Yes,2.2
+FARM0280,Uttar Pradesh,Lucknow,Sugarcane,Annual,2023,3.75,1173.7,21.6,7.15,133.3,Rainfed,No,125.61
+FARM0281,Tamil Nadu,Thanjavur,Bajra,Kharif,2023,5.85,687.4,23.9,5.43,190.1,Canal,No,1.61
+FARM0282,Madhya Pradesh,Jabalpur,Cotton,Kharif,2023,7.97,721.7,38.9,7.09,101.4,Canal,Yes,0.96
+FARM0283,Madhya Pradesh,Indore,Cotton,Kharif,2023,3.17,965.4,27.4,6.71,117.7,,Yes,1.66
+FARM0284,Karnataka,Hubballi,Cotton,Kharif,2024,8.1,1180.1,30.0,7.09,109.7,Canal,Yes,1.79
+FARM0285,Tamil Nadu,Coimbatore,Groundnut,Kharif,2022,6.9,593.3,27.5,7.91,43.4,Drip,Yes,0.39
+FARM0286,Maharashtra,Pune,Rice,Kharif,2022,6.58,852.2,24.6,5.68,151.2,Canal,Yes,5.68
+FARM0287,Uttar Pradesh,Lucknow,Sugarcane,Annual,2024,1.75,852.8,26.5,7.99,197.0,Rainfed,Yes,116.72
+FARM0288,Uttar Pradesh,Varanasi,Sugarcane,Annual,2021,7.67,998.0,26.5,7.09,129.2,Borewell,Yes,95.04
+FARM0289,Punjab,Patiala,Soybean,Kharif,2021,11.11,650.6,22.3,6.3,95.2,Rainfed,Yes,1.27
+FARM0290,Madhya Pradesh,Indore,Cotton,Kharif,2024,0.9,603.4,34.1,6.66,125.0,Rainfed,Yes,1.04
+FARM0291,Punjab,Patiala,Sugarcane,Annual,2023,4.7,524.2,21.3,7.06,181.2,Borewell,Yes,64.0
+FARM0292,Madhya Pradesh,Indore,Maize,Kharif,2021,3.31,885.1,16.9,5.77,98.5,Sprinkler,Yes,2.44
+FARM0293,Maharashtra,Pune,Soybean,Kharif,2024,11.51,849.4,28.4,7.06,125.7,Borewell,Yes,1.82
+FARM0294,Madhya Pradesh,Indore,Soybean,Kharif,2021,3.35,658.5,24.0,6.24,71.6,Rainfed,Yes,0.87
+FARM0295,Uttar Pradesh,Meerut,Groundnut,Kharif,2022,7.1,1156.4,24.6,6.41,121.6,Borewell,No,1.73
+FARM0296,Punjab,Amritsar,Maize,Kharif,2023,8.74,849.7,16.9,6.95,197.8,Rainfed,Yes,4.43
+FARM0297,Uttar Pradesh,Lucknow,Bajra,Kharif,2023,2.34,468.1,24.1,6.23,155.9,Rainfed,Yes,1.11
+FARM0298,Madhya Pradesh,Bhopal,Rice,Kharif,2021,11.76,1203.5,31.8,6.17,10.4,Rainfed,No,4.18
+FARM0299,Karnataka,Mysuru,Soybean,Kharif,2021,1.41,857.3,25.7,6.61,129.1,Rainfed,No,2.15
+FARM0300,Madhya Pradesh,Jabalpur,Rice,Kharif,2021,4.25,761.6,15.7,5.21,79.3,Canal,Yes,2.35
+FARM0301,Tamil Nadu,Thanjavur,Wheat,Rabi,2023,4.85,941.3,23.7,6.72,56.0,Borewell,Yes,1.92
+FARM0302,Tamil Nadu,Coimbatore,Cotton,Kharif,2021,7.81,840.8,24.4,6.78,132.7,Rainfed,Yes,1.43
+FARM0303,Punjab,Amritsar,Maize,Kharif,2024,3.36,823.1,34.0,6.56,130.4,Rainfed,Yes,2.87
+FARM0304,Tamil Nadu,Coimbatore,Soybean,Kharif,2022,7.37,1042.2,34.3,6.66,215.6,Canal,Yes,2.71
+FARM0305,Maharashtra,Solapur,Wheat,Rabi,2022,0.69,1224.7,30.1,8.08,58.1,Borewell,Yes,2.22
+FARM0306,Maharashtra,Solapur,Groundnut,Kharif,2022,3.05,1557.9,25.4,6.41,NA,Canal,Yes,1.7
+FARM0307,Madhya Pradesh,Bhopal,Groundnut,Kharif,2024,10.56,690.6,17.8,,180.0,Drip,Yes,1.15
+FARM0308,Karnataka,Belagavi,Rice,Kharif,2021,11.46,442.5,23.2,6.89,116.0,Rainfed,Yes,1.82
+FARM0309,Uttar Pradesh,Lucknow,Wheat,Rabi,2024,3.97,821.2,23.2,6.65,170.4,Rainfed,No,3.55
+FARM0310,Madhya Pradesh,Indore,Bajra,Kharif,2022,2.37,1006.9,31.0,7.7,159.8,Sprinkler,Yes,1.9
+FARM0311,Karnataka,Hubballi,Maize,Kharif,2024,5.41,707.6,24.0,6.48,167.1,Rainfed,Yes,4.06
+FARM0312,Maharashtra,Solapur,Wheat,Rabi,2022,3.99,980.6,36.3,6.11,154.4,Rainfed,No,3.73
+FARM0313,Maharashtra,Kolhapur,Cotton,Kharif,2021,0.51,332.4,21.3,7.43,101.3,Canal,Yes,0.64
+FARM0314,Madhya Pradesh,Jabalpur,Sugarcane,Annual,2022,11.8,578.4,27.7,7.38,169.5,Rainfed,Yes,71.54
+FARM0315,Karnataka,Belagavi,Groundnut,Kharif,2023,11.85,653.1,36.1,7.11,79.4,Drip,Yes,0.67
+FARM0316,Madhya Pradesh,Indore,Wheat,Rabi,2023,11.28,889.5,21.2,6.13,129.4,Drip,No,4.18
+FARM0317,Maharashtra,Nashik,Soybean,Kharif,2022,2.74,,23.3,5.83,133.3,Canal,Yes,2.05
+FARM0318,Karnataka,Belagavi,Soybean,Kharif,2024,9.26,973.9,23.7,6.96,146.7,Canal,Yes,2.58
+FARM0319,Punjab,Ludhiana,Bajra,Kharif,2021,4.54,,29.4,8.08,112.4,Rainfed,Yes,1.56
+FARM0320,Madhya Pradesh,Indore,Wheat,Rabi,2022,3.65,1100.7,26.5,7.94,129.6,Borewell,Yes,3.53
+FARM0321,Punjab,Amritsar,Cotton,Kharif,2022,5.55,1651.5,25.8,5.68,92.1,Drip,Yes,1.71
+FARM0322,Punjab,Amritsar,Maize,Kharif,2022,10.83,587.2,24.2,6.06,72.5,Rainfed,No,1.26
+FARM0323,Karnataka,Hubballi,Cotton,Kharif,2022,11.67,1108.9,27.8,7.14,135.2,Borewell,Yes,1.83
+FARM0324,Punjab,Amritsar,Rice,Kharif,2021,1.41,555.7,23.7,6.45,65.5,Sprinkler,No,1.54
+FARM0325,Uttar Pradesh,Varanasi,Cotton,Kharif,2021,11.54,459.5,26.1,7.42,103.3,Borewell,Yes,0.79
+FARM0326,Maharashtra,Pune,Bajra,Kharif,2021,8.14,993.9,28.4,7.41,98.1,Rainfed,Yes,1.35
+FARM0327,Maharashtra,Nashik,Rice,Kharif,2022,4.56,454.9,32.4,8.26,160.1,Borewell,Yes,2.64
+FARM0328,Tamil Nadu,Madurai,Rice,Kharif,2021,11.34,,26.7,7.13,61.9,Drip,Yes,1.99
+FARM0329,Maharashtra,Kolhapur,Groundnut,Kharif,2024,6.78,,30.3,7.34,73.9,Drip,Yes,0.9
+FARM0330,Punjab,Ludhiana,Bajra,Kharif,2022,8.64,596.9,20.9,7.31,127.4,Borewell,Yes,1.06
+FARM0331,Maharashtra,Kolhapur,Sugarcane,Annual,2022,0.8,655.8,34.4,6.09,106.5,Borewell,Yes,45.0
+FARM0332,Punjab,Amritsar,Maize,Kharif,2024,2.31,50.0,26.8,6.48,87.3,,Yes,1.01
+FARM0333,Tamil Nadu,Coimbatore,Soybean,Kharif,2021,0.95,1138.3,17.5,6.16,104.0,Canal,No,2.34
+FARM0334,Tamil Nadu,Coimbatore,Rice,Kharif,2022,7.23,442.3,31.8,6.42,78.9,Rainfed,Yes,1.53
+FARM0335,Maharashtra,Kolhapur,Soybean,Kharif,2021,10.33,982.7,26.7,6.39,126.1,Borewell,No,2.85
+FARM0336,Maharashtra,Pune,Rice,Kharif,2024,11.11,995.4,30.2,5.99,102.2,Borewell,Yes,4.51
+FARM0337,Tamil Nadu,Coimbatore,Sugarcane,Annual,2023,11.7,801.5,24.0,7.49,151.0,Drip,Yes,82.23
+FARM0338,Tamil Nadu,Coimbatore,Soybean,Kharif,2024,6.52,1025.6,27.3,6.23,109.5,Canal,Yes,2.04
+FARM0339,Madhya Pradesh,Bhopal,Bajra,Kharif,2021,6.38,776.0,29.2,5.94,54.9,Rainfed,No,0.87
+FARM0340,Punjab,Patiala,Sugarcane,Annual,2022,8.08,927.0,27.8,7.08,83.3,Borewell,No,59.3
+FARM0341,Madhya Pradesh,Bhopal,Rice,Kharif,2023,11.82,663.6,24.6,5.99,126.6,Drip,Yes,2.52
+FARM0342,Madhya Pradesh,Indore,Wheat,Rabi,2021,4.69,859.0,25.7,6.91,125.0,Canal,No,2.66
+FARM0343,Madhya Pradesh,Bhopal,Maize,Kharif,2021,0.9,1037.6,25.7,6.02,108.9,Drip,Yes,3.21
+FARM0344,Uttar Pradesh,Varanasi,Cotton,Kharif,2021,3.81,843.0,24.7,,99.6,Canal,Yes,0.97
+FARM0345,Karnataka,Mysuru,Groundnut,Kharif,2023,5.21,578.8,25.8,5.4,100.2,Borewell,Yes,0.72
+FARM0346,Uttar Pradesh,Kanpur,Wheat,Rabi,2024,6.97,1062.9,34.5,7.05,118.4,Borewell,Yes,2.86
+FARM0347,Karnataka,Hubballi,Rice,Kharif,2023,9.22,884.5,31.2,6.8,169.1,Drip,No,5.69
+FARM0348,Maharashtra,Nagpur,Maize,Kharif,2022,9.81,964.2,29.4,8.01,151.7,Borewell,No,4.27
+FARM0349,Tamil Nadu,Thanjavur,Bajra,Kharif,2023,2.48,654.6,27.5,6.5,197.0,Drip,Yes,1.54
+FARM0350,Tamil Nadu,Madurai,Maize,Kharif,2021,2.27,723.6,31.4,6.32,118.5,Canal,No,2.61
+FARM0351,Punjab,Patiala,Soybean,Kharif,2021,7.31,920.9,22.8,6.54,150.9,Borewell,Yes,2.14
+FARM0352,Karnataka,Mysuru,Sugarcane,Annual,2022,11.97,1258.7,18.5,7.69,157.5,Canal,Yes,124.09
+FARM0353,Maharashtra,Solapur,Bajra,Kharif,2022,11.15,208.7,26.0,7.5,120.7,Borewell,No,0.78
+FARM0354,Punjab,Patiala,Groundnut,Kharif,2024,6.05,1069.9,28.2,6.76,110.5,Canal,Yes,1.27
+FARM0355,Karnataka,Mysuru,Rice,Kharif,2024,3.45,1151.0,31.9,6.54,143.8,Canal,No,8.19
+FARM0356,Tamil Nadu,Thanjavur,Bajra,Kharif,2022,6.07,795.6,29.0,7.08,78.5,Borewell,Yes,0.74
+FARM0357,Uttar Pradesh,Varanasi,Soybean,Kharif,2024,10.65,957.0,25.6,7.01,117.6,Rainfed,No,2.17
+FARM0358,Madhya Pradesh,Indore,Soybean,Kharif,2021,3.33,573.9,34.1,6.97,67.1,Rainfed,Yes,0.73
+FARM0359,Karnataka,Hubballi,Sugarcane,Annual,2022,2.34,991.4,21.0,7.36,106.6,Canal,No,68.08
+FARM0360,Uttar Pradesh,Kanpur,Groundnut,Kharif,2024,8.23,770.1,24.1,7.82,162.0,Rainfed,Yes,1.42
+FARM0361,Punjab,Ludhiana,Soybean,Kharif,2024,2.99,1128.1,25.9,6.55,136.4,Borewell,Yes,2.57
+FARM0362,Madhya Pradesh,Jabalpur,Cotton,Kharif,2022,4.98,1264.4,34.5,7.2,72.4,Canal,Yes,1.41
+FARM0363,Tamil Nadu,Coimbatore,Soybean,Kharif,2021,5.3,836.5,24.3,5.37,133.6,Borewell,Yes,2.02
+FARM0364,Punjab,Amritsar,Cotton,Kharif,2021,1.98,831.5,28.4,8.12,79.1,Canal,No,0.81
+FARM0365,Madhya Pradesh,Jabalpur,Cotton,Kharif,2022,7.07,984.4,25.3,8.44,102.9,Canal,Yes,1.06
+FARM0366,Madhya Pradesh,Indore,Soybean,Kharif,2022,11.45,1287.5,27.3,7.26,54.1,Drip,No,1.64
+FARM0367,Tamil Nadu,Madurai,Cotton,Kharif,2022,1.04,711.0,18.7,7.3,167.7,Drip,Yes,1.7
+FARM0368,Punjab,Patiala,Groundnut,Kharif,2022,8.94,1165.6,26.7,,121.9,Borewell,No,1.75
+FARM0369,Uttar Pradesh,Varanasi,Groundnut,Kharif,2024,5.96,811.8,26.2,5.8,109.5,Borewell,No,1.07
+FARM0370,Karnataka,Belagavi,Soybean,Kharif,2023,9.2,655.8,25.8,5.67,176.9,Sprinkler,Yes,2.07
+FARM0371,Uttar Pradesh,Kanpur,Bajra,Kharif,2024,5.57,1065.7,29.8,6.94,110.7,Drip,Yes,1.52
+FARM0372,Tamil Nadu,Thanjavur,Groundnut,Kharif,2022,2.8,944.4,26.2,5.59,120.4,Canal,Yes,1.03
+FARM0373,Punjab,Ludhiana,Wheat,Rabi,2024,2.4,270.2,20.9,8.08,78.1,Drip,Yes,0.83
+FARM0374,Punjab,Amritsar,Rice,Kharif,2023,7.75,715.5,22.3,6.89,71.5,Rainfed,No,2.81
+FARM0375,Karnataka,Belagavi,Groundnut,Kharif,2024,11.56,453.3,32.8,6.15,92.0,Rainfed,No,0.44
+FARM0376,Karnataka,Belagavi,Bajra,Kharif,2022,8.53,615.6,29.4,6.54,112.9,Rainfed,Yes,1.02
+FARM0377,Uttar Pradesh,Varanasi,Maize,Kharif,2022,3.65,874.2,23.5,6.1,150.8,Drip,No,3.83
+FARM0378,Madhya Pradesh,Bhopal,Soybean,Kharif,2024,9.68,,26.5,7.67,129.1,Canal,Yes,2.53
+FARM0379,Maharashtra,Pune,Rice,Kharif,2023,10.17,737.6,27.3,6.39,100.5,Rainfed,Yes,2.89
+FARM0380,Maharashtra,Pune,Groundnut,Kharif,2024,7.68,1039.5,39.6,6.44,53.3,Canal,No,0.84
+FARM0381,Tamil Nadu,Coimbatore,Groundnut,Kharif,2024,3.75,1077.3,26.0,6.35,112.0,Rainfed,Yes,1.54
+FARM0382,Maharashtra,Pune,Soybean,Kharif,2022,3.69,1027.1,26.7,7.52,157.0,Borewell,No,3.05
+FARM0383,Uttar Pradesh,Lucknow,Wheat,Rabi,2022,0.82,1013.8,31.9,6.04,83.7,Rainfed,Yes,2.54
+FARM0384,Madhya Pradesh,Bhopal,Rice,Kharif,2022,2.84,1255.5,35.2,5.85,106.8,Drip,Yes,6.27
+FARM0385,Madhya Pradesh,Bhopal,Cotton,Kharif,2023,11.02,1066.7,20.4,6.58,53.6,Borewell,Yes,1.32
+FARM0386,Karnataka,Belagavi,Groundnut,Kharif,2023,6.43,940.3,31.4,,86.7,Canal,Yes,0.86
+FARM0387,Uttar Pradesh,Lucknow,Maize,Kharif,2024,8.61,776.3,32.2,6.19,117.5,Rainfed,Yes,3.0
+FARM0388,Maharashtra,Nagpur,Groundnut,Kharif,2024,4.94,786.8,25.5,6.52,154.2,Rainfed,Yes,1.54
+FARM0389,Tamil Nadu,Thanjavur,Rice,Kharif,2022,11.11,617.6,33.4,6.9,143.1,Drip,Yes,3.53
+FARM0390,Madhya Pradesh,Bhopal,Rice,Kharif,2023,0.91,1405.1,27.4,5.07,116.2,Canal,Yes,5.79
+FARM0391,Tamil Nadu,Coimbatore,Groundnut,Kharif,2021,7.5,745.5,27.4,5.39,74.0,Borewell,Yes,0.59
+FARM0392,Uttar Pradesh,Varanasi,Maize,Kharif,2024,8.72,1342.8,19.3,5.94,136.7,Drip,Yes,4.58
+FARM0393,Karnataka,Belagavi,Rice,Kharif,2023,3.65,486.4,21.2,6.98,75.1,Drip,Yes,1.27
+FARM0394,Tamil Nadu,Madurai,Maize,Kharif,2021,1.38,1220.7,23.6,6.74,80.8,Rainfed,Yes,2.6
+FARM0395,Maharashtra,Nagpur,Rice,Kharif,2021,4.78,533.1,29.8,5.58,65.3,Borewell,Yes,1.41
+FARM0396,Madhya Pradesh,Indore,Groundnut,Kharif,2022,3.23,780.7,19.7,8.41,56.2,Sprinkler,Yes,0.51
+FARM0397,Tamil Nadu,Thanjavur,Sugarcane,Annual,2021,6.69,453.9,16.9,6.53,107.3,Rainfed,Yes,38.24
+FARM0398,Punjab,Patiala,Soybean,Kharif,2021,7.0,1049.7,27.1,7.32,151.6,Rainfed,Yes,2.29
+FARM0399,Uttar Pradesh,Meerut,Sugarcane,Annual,2024,9.66,1179.8,28.8,6.85,168.0,Borewell,Yes,138.27
+FARM0400,Madhya Pradesh,Bhopal,Rice,Kharif,2023,1.93,909.3,30.2,7.57,118.0,,No,3.21
+FARM0401,Madhya Pradesh,Indore,Maize,Kharif,2024,6.03,830.1,25.2,6.72,39.9,Borewell,Yes,1.87
+FARM0402,Uttar Pradesh,Meerut,Maize,Kharif,2024,10.27,1005.1,25.0,6.53,87.8,Borewell,Yes,2.19
+FARM0403,Uttar Pradesh,Kanpur,Rice,Kharif,2021,9.58,920.4,34.7,6.23,131.8,Canal,Yes,4.93
+FARM0404,Tamil Nadu,Coimbatore,Wheat,Rabi,2021,5.18,742.7,20.8,6.14,95.1,Canal,No,2.27
+FARM0405,Maharashtra,Pune,Sugarcane,Annual,2023,11.12,758.5,23.9,7.12,92.8,Drip,No,49.78
+FARM0406,Uttar Pradesh,Lucknow,Rice,Kharif,2021,4.22,932.0,37.1,7.7,107.7,Canal,Yes,4.11
+FARM0407,Uttar Pradesh,Meerut,Cotton,Kharif,2024,1.6,1056.1,34.8,6.82,115.5,Canal,No,2.08
+FARM0408,Karnataka,Mysuru,Cotton,Kharif,2024,3.58,443.0,20.1,6.08,81.4,Borewell,No,0.59
+FARM0409,Uttar Pradesh,Meerut,Sugarcane,Annual,2024,2.25,1026.2,29.7,6.19,126.5,Rainfed,Yes,96.85
+FARM0410,Maharashtra,Nagpur,Rice,Kharif,2023,0.73,840.6,20.5,6.03,114.0,Canal,Yes,3.68
+FARM0411,Maharashtra,Pune,Soybean,Kharif,2022,3.43,969.7,24.6,7.1,135.0,Sprinkler,Yes,2.21
+FARM0412,Uttar Pradesh,Meerut,Maize,Kharif,2023,0.57,923.5,31.8,6.24,94.9,Rainfed,No,2.56
+FARM0413,Punjab,Amritsar,Rice,Kharif,2023,3.36,784.1,26.3,6.59,176.6,Borewell,No,4.69
+FARM0414,Punjab,Ludhiana,Maize,Kharif,2024,6.89,1182.3,30.9,6.75,105.2,Rainfed,No,3.46
+FARM0415,Uttar Pradesh,Meerut,Sugarcane,Annual,2024,9.78,1533.0,27.3,,72.6,Drip,Yes,50.79
+FARM0416,Karnataka,Hubballi,Bajra,Kharif,2022,6.47,1019.5,27.8,6.16,194.0,Sprinkler,Yes,2.54
+FARM0417,Maharashtra,Solapur,Wheat,Rabi,2023,9.14,1017.6,29.5,6.25,141.9,Rainfed,Yes,4.12
+FARM0418,Punjab,Ludhiana,Soybean,Kharif,2023,2.63,656.3,30.3,6.0,134.3,Sprinkler,Yes,1.56
+FARM0419,Uttar Pradesh,Lucknow,Groundnut,Kharif,2021,10.54,1155.2,23.6,6.94,117.1,Borewell,No,1.49
+FARM0420,Uttar Pradesh,Varanasi,Maize,Kharif,2021,2.48,806.2,42.5,6.9,104.8,Borewell,Yes,1.81
+FARM0421,Karnataka,Hubballi,Sugarcane,Annual,2022,10.33,731.2,33.5,6.96,86.4,Drip,Yes,43.52
+FARM0422,Maharashtra,Kolhapur,Maize,Kharif,2021,0.85,450.5,21.0,7.07,66.2,Borewell,No,0.91
+FARM0423,Tamil Nadu,Thanjavur,Maize,Kharif,2023,5.36,1168.5,29.7,6.75,90.2,Borewell,Yes,2.76
+FARM0424,Karnataka,Mysuru,Bajra,Kharif,2024,3.82,,27.4,5.71,214.2,Drip,Yes,2.73
+FARM0425,Tamil Nadu,Thanjavur,Bajra,Kharif,2021,11.93,1151.0,30.7,7.1,79.9,Rainfed,Yes,1.18
+FARM0426,Punjab,Amritsar,Rice,Kharif,2023,6.63,607.3,18.0,7.08,204.8,Canal,Yes,3.75
+FARM0427,Uttar Pradesh,Kanpur,Rice,Kharif,2022,11.31,860.3,28.4,7.09,114.7,Borewell,Yes,4.05
+FARM0428,Uttar Pradesh,Varanasi,Groundnut,Kharif,2024,10.32,734.1,34.3,7.08,250.8,Drip,Yes,1.24
+FARM0429,Punjab,Ludhiana,Wheat,Rabi,2023,10.16,1121.5,32.2,7.19,81.6,Canal,Yes,3.11
+FARM0430,Punjab,Ludhiana,Bajra,Kharif,2021,6.38,1042.2,27.1,6.11,78.1,Borewell,No,1.21
+FARM0431,Madhya Pradesh,Bhopal,Sugarcane,Annual,2024,2.6,1289.7,25.8,6.4,139.3,Rainfed,Yes,114.11
+FARM0432,Madhya Pradesh,Bhopal,Maize,Kharif,2023,3.29,739.2,28.3,7.48,101.3,Canal,Yes,1.8
+FARM0433,Madhya Pradesh,Bhopal,Wheat,Rabi,2022,1.87,794.8,21.3,5.94,135.8,Rainfed,No,3.39
+FARM0434,Punjab,Ludhiana,Bajra,Kharif,2023,4.18,562.5,33.3,4.92,151.9,Canal,No,1.06
+FARM0435,Maharashtra,Nagpur,Soybean,Kharif,2021,9.24,974.2,25.0,5.6,85.4,Sprinkler,Yes,1.45
+FARM0436,Tamil Nadu,Thanjavur,Maize,Kharif,2024,9.09,793.5,25.0,7.47,91.1,Borewell,No,1.9
+FARM0437,Madhya Pradesh,Indore,Sugarcane,Annual,2022,1.1,136.6,28.5,6.73,121.7,Drip,Yes,38.79
+FARM0438,Punjab,Ludhiana,Maize,Kharif,2021,7.56,1757.1,23.8,6.77,60.2,Drip,Yes,2.12
+FARM0439,Tamil Nadu,Coimbatore,Groundnut,Kharif,2024,10.06,318.6,35.3,5.87,181.1,Sprinkler,Yes,0.83
+FARM0440,Uttar Pradesh,Lucknow,Cotton,Kharif,2022,10.6,775.0,17.8,7.49,116.8,Canal,Yes,1.22
+FARM0441,Maharashtra,Kolhapur,Soybean,Kharif,2024,8.01,1005.7,26.1,5.9,123.6,Rainfed,No,1.93
+FARM0442,Madhya Pradesh,Bhopal,Maize,Kharif,2022,4.26,1436.4,28.6,6.94,105.2,Rainfed,Yes,2.53
+FARM0443,Maharashtra,Kolhapur,Bajra,Kharif,2022,7.95,1070.8,20.0,6.29,74.5,Sprinkler,No,1.3
+FARM0444,Uttar Pradesh,Meerut,Bajra,Kharif,2023,9.59,452.7,35.8,6.92,139.0,Drip,Yes,0.99
+FARM0445,Tamil Nadu,Madurai,Groundnut,Kharif,2024,11.96,,27.8,7.6,77.0,Canal,No,0.89
+FARM0446,Uttar Pradesh,Lucknow,Maize,Kharif,2022,7.61,470.0,26.8,6.37,92.6,Sprinkler,Yes,1.21
+FARM0447,Madhya Pradesh,Bhopal,Groundnut,Kharif,2023,10.59,340.7,33.4,6.61,149.9,Canal,Yes,0.76
+FARM0448,Madhya Pradesh,Indore,Soybean,Kharif,2022,9.39,1257.5,32.2,7.24,63.1,Rainfed,Yes,1.32
+FARM0449,Madhya Pradesh,Jabalpur,Maize,Kharif,2022,8.02,401.8,26.8,5.54,141.2,Borewell,Yes,1.61
+FARM0450,Tamil Nadu,Coimbatore,Rice,Kharif,2021,11.88,430.7,22.7,6.93,33.7,Canal,Yes,1.13
+FARM0451,Punjab,Ludhiana,Sugarcane,Annual,2023,0.52,1270.1,27.0,6.16,110.1,Rainfed,No,102.48
+FARM0452,Karnataka,Hubballi,Bajra,Kharif,2021,3.65,677.3,28.0,6.97,117.9,Drip,Yes,1.07
+FARM0453,Karnataka,Belagavi,Wheat,Rabi,2024,2.37,1578.0,23.3,6.91,90.0,Drip,Yes,3.6
+FARM0454,Madhya Pradesh,Jabalpur,Maize,Kharif,2024,10.27,1077.4,28.8,6.85,118.3,Borewell,No,3.62
+FARM0455,Tamil Nadu,Coimbatore,Groundnut,Kharif,2022,8.89,978.3,25.6,7.93,83.9,,Yes,0.79
+FARM0456,Uttar Pradesh,Kanpur,Cotton,Kharif,2024,11.85,922.1,24.7,5.66,163.4,Sprinkler,No,2.31
+FARM0457,Maharashtra,Kolhapur,Sugarcane,Annual,2022,8.26,574.9,29.7,6.52,113.2,Rainfed,Yes,45.34
+FARM0458,Punjab,Ludhiana,Maize,Kharif,2024,7.84,763.3,19.2,5.96,132.7,Canal,Yes,2.78
+FARM0459,Karnataka,Belagavi,Soybean,Kharif,2022,7.96,638.8,33.4,7.34,131.6,Sprinkler,Yes,1.2
+FARM0460,Maharashtra,Nagpur,Sugarcane,Annual,2021,3.64,518.0,30.1,7.44,130.9,Canal,No,42.5
+FARM0461,Uttar Pradesh,Lucknow,Maize,Kharif,2021,5.29,1222.8,27.6,6.13,159.8,Sprinkler,No,4.7
+FARM0462,Uttar Pradesh,Meerut,Rice,Kharif,2021,7.16,988.7,30.6,5.82,145.8,Canal,Yes,6.06
+FARM0463,Maharashtra,Solapur,Maize,Kharif,2021,1.78,903.7,29.9,7.01,115.9,Rainfed,Yes,2.96
+FARM0464,Uttar Pradesh,Varanasi,Groundnut,Kharif,2023,5.92,118.5,24.9,7.23,105.9,Rainfed,Yes,0.53
+FARM0465,Punjab,Amritsar,Bajra,Kharif,2024,11.74,1300.5,19.3,6.38,153.9,Drip,Yes,2.8
+FARM0466,Maharashtra,Pune,Sugarcane,Annual,2024,3.33,1110.6,25.4,6.93,167.2,Canal,Yes,139.69
+FARM0467,Uttar Pradesh,Lucknow,Sugarcane,Annual,2022,6.75,906.9,22.2,7.61,74.4,Borewell,Yes,47.69
+FARM0468,Madhya Pradesh,Bhopal,Rice,Kharif,2022,11.04,1347.7,14.3,6.0,229.3,Rainfed,Yes,6.62
+FARM0469,Punjab,Amritsar,Soybean,Kharif,2021,3.09,966.6,24.6,7.25,92.1,Canal,No,1.23
+FARM0470,Tamil Nadu,Coimbatore,Bajra,Kharif,2021,6.59,490.2,12.9,5.97,101.1,Canal,Yes,0.84
+FARM0471,Tamil Nadu,Thanjavur,Cotton,Kharif,2023,6.29,599.4,26.7,6.16,126.8,Rainfed,Yes,1.03
+FARM0472,Karnataka,Hubballi,Wheat,Rabi,2023,5.07,824.9,23.1,6.75,95.2,Canal,Yes,1.94
+FARM0473,Madhya Pradesh,Bhopal,Soybean,Kharif,2022,11.97,1115.7,32.9,7.26,194.1,Canal,No,2.11
+FARM0474,Uttar Pradesh,Meerut,Groundnut,Kharif,2021,3.65,1246.3,28.7,,82.4,Canal,No,1.36
+FARM0475,Karnataka,Mysuru,Rice,Kharif,2021,1.03,637.3,21.2,5.65,112.2,Rainfed,Yes,3.23
+FARM0476,Punjab,Amritsar,Rice,Kharif,2023,6.34,958.3,30.2,6.63,163.2,Rainfed,Yes,6.94
+FARM0477,Uttar Pradesh,Kanpur,Sugarcane,Annual,2022,8.15,1022.6,28.9,6.46,87.7,Canal,No,72.04
+FARM0478,Punjab,Amritsar,Wheat,Rabi,2022,8.35,1340.9,30.9,6.45,131.5,Drip,Yes,3.28
+FARM0479,Maharashtra,Kolhapur,Sugarcane,Annual,2022,3.66,1188.8,25.6,5.96,133.0,Rainfed,No,113.81
+FARM0480,Maharashtra,Pune,Cotton,Kharif,2023,9.76,848.9,23.5,7.33,152.5,Rainfed,Yes,1.83
+FARM0481,Madhya Pradesh,Bhopal,Wheat,Rabi,2024,3.62,925.7,30.4,5.84,78.0,Sprinkler,Yes,2.37
+FARM0482,Uttar Pradesh,Meerut,Soybean,Kharif,2021,8.5,667.3,27.8,7.3,80.5,Rainfed,Yes,0.96
+FARM0483,Karnataka,Belagavi,Bajra,Kharif,2023,7.43,960.4,22.5,7.44,60.1,Rainfed,No,0.98
+FARM0484,Punjab,Ludhiana,Bajra,Kharif,2022,5.58,778.9,30.2,6.1,67.8,Rainfed,No,0.82
+FARM0485,Madhya Pradesh,Bhopal,Maize,Kharif,2022,2.57,870.4,20.0,5.78,120.5,Drip,Yes,3.01
+FARM0486,Madhya Pradesh,Indore,Rice,Kharif,2022,4.96,1192.4,23.0,6.95,153.8,Borewell,Yes,7.17
+FARM0487,Karnataka,Belagavi,Maize,Kharif,2022,10.62,1142.2,24.9,5.77,199.1,Rainfed,No,4.44
+FARM0488,Tamil Nadu,Madurai,Maize,Kharif,2024,3.39,838.1,27.8,5.05,195.2,Rainfed,No,3.51
+FARM0489,Uttar Pradesh,Lucknow,Rice,Kharif,2023,11.81,674.3,30.4,6.24,101.9,Rainfed,Yes,3.33
+FARM0490,Punjab,Patiala,Soybean,Kharif,2021,11.78,606.5,19.7,6.19,39.4,Canal,Yes,0.91
+FARM0491,Madhya Pradesh,Indore,Wheat,Rabi,2022,3.3,508.3,26.8,7.31,156.1,Drip,Yes,2.12
+FARM0492,Madhya Pradesh,Indore,Rice,Kharif,2022,10.54,321.4,25.9,7.55,61.4,Borewell,No,1.12
+FARM0493,Madhya Pradesh,Indore,Maize,Kharif,2022,2.35,1002.5,23.1,6.76,84.0,Borewell,Yes,2.95
+FARM0494,Uttar Pradesh,Varanasi,Cotton,Kharif,2023,4.59,490.3,22.3,6.39,157.5,Canal,Yes,1.26
+FARM0495,Karnataka,Mysuru,Cotton,Kharif,2024,2.42,766.5,29.0,6.46,129.0,Rainfed,Yes,1.51
+FARM0496,Karnataka,Mysuru,Wheat,Rabi,2021,8.85,599.9,23.2,6.64,144.6,Rainfed,No,2.79
+FARM0497,Uttar Pradesh,Varanasi,Soybean,Kharif,2024,7.74,904.9,36.5,7.57,151.4,Rainfed,Yes,2.19
+FARM0498,Tamil Nadu,Thanjavur,Wheat,Rabi,2021,6.54,523.5,32.4,6.77,50.8,Borewell,Yes,1.2
+FARM0499,Punjab,Ludhiana,Rice,Kharif,2022,5.08,455.5,20.6,7.49,167.8,Sprinkler,Yes,3.31
+FARM0500,Tamil Nadu,Madurai,Sugarcane,Annual,2023,1.88,1010.9,25.3,6.23,130.3,Rainfed,Yes,107.1
+FARM0501,Madhya Pradesh,Indore,Bajra,Kharif,2022,2.17,622.9,26.3,8.02,175.4,Canal,Yes,1.28
+FARM0502,Uttar Pradesh,Meerut,Rice,Kharif,2022,6.32,303.4,32.1,8.15,123.2,Canal,Yes,2.09
+FARM0503,Uttar Pradesh,Kanpur,Sugarcane,Annual,2022,1.09,703.6,24.1,6.79,103.6,Borewell,Yes,52.41
+FARM0504,Maharashtra,Solapur,Groundnut,Kharif,2022,4.69,50.0,25.0,6.27,125.9,Borewell,Yes,0.74
+FARM0505,Madhya Pradesh,Indore,Maize,Kharif,2021,7.57,1420.2,20.5,6.99,135.6,Rainfed,Yes,4.15
+FARM0506,Uttar Pradesh,Kanpur,Groundnut,Kharif,2024,11.26,,28.9,7.45,106.3,Drip,Yes,0.79
+FARM0507,Karnataka,Belagavi,Wheat,Rabi,2022,6.87,978.5,28.1,5.59,53.9,Borewell,Yes,1.85
+FARM0508,Tamil Nadu,Coimbatore,Maize,Kharif,2021,5.99,1352.3,28.6,6.41,82.6,Borewell,Yes,2.38
+FARM0509,Karnataka,Belagavi,Maize,Kharif,2024,4.31,537.0,25.1,,115.2,Canal,Yes,1.68
+FARM0510,Tamil Nadu,Madurai,Maize,Kharif,2021,1.22,834.2,31.6,5.67,148.5,Canal,No,2.64
+FARM0511,Karnataka,Belagavi,Groundnut,Kharif,2022,7.96,307.5,17.4,7.66,156.2,Rainfed,No,0.74
+FARM0512,Tamil Nadu,Coimbatore,Maize,Kharif,2021,1.06,630.8,27.1,6.69,109.1,Rainfed,Yes,1.94
+FARM0513,Punjab,Patiala,Cotton,Kharif,2021,10.46,784.5,25.7,6.95,35.2,Rainfed,Yes,0.78
+FARM0514,Maharashtra,Solapur,Wheat,Rabi,2024,11.7,766.8,32.6,6.73,136.6,Canal,Yes,3.55
+FARM0515,Punjab,Amritsar,Cotton,Kharif,2021,0.73,783.8,30.2,7.61,81.0,Canal,No,0.75
+FARM0516,Madhya Pradesh,Jabalpur,Cotton,Kharif,2022,5.66,849.6,29.3,6.52,163.0,Drip,Yes,1.84
+FARM0517,Uttar Pradesh,Lucknow,Sugarcane,Annual,2022,5.59,809.3,27.2,6.13,155.6,Borewell,Yes,90.76
+FARM0518,Punjab,Amritsar,Groundnut,Kharif,2023,7.71,1088.6,34.4,7.11,152.1,Drip,Yes,1.78
+FARM0519,Tamil Nadu,Coimbatore,Bajra,Kharif,2022,8.01,825.1,24.7,7.74,139.2,Canal,Yes,1.6
+FARM0520,Maharashtra,Kolhapur,Sugarcane,Annual,2024,10.57,439.9,24.6,6.47,136.5,Rainfed,Yes,42.72
+FARM0521,Tamil Nadu,Thanjavur,Groundnut,Kharif,2022,1.07,1173.7,19.4,6.78,183.4,Borewell,No,2.21
+FARM0522,Tamil Nadu,Thanjavur,Sugarcane,Annual,2022,9.2,1256.3,30.0,6.09,94.1,Borewell,No,76.82
+FARM0523,Punjab,Amritsar,Bajra,Kharif,2021,1.79,903.0,22.9,6.21,44.4,Canal,No,1.07
+FARM0524,Uttar Pradesh,Kanpur,Bajra,Kharif,2024,7.21,563.1,36.3,6.57,204.6,Rainfed,No,1.04
+FARM0525,Karnataka,Mysuru,Rice,Kharif,2021,7.77,1748.9,22.2,6.86,144.7,Canal,Yes,7.81
+FARM0526,Madhya Pradesh,Bhopal,Rice,Kharif,2022,0.96,948.3,29.6,,157.5,Rainfed,Yes,4.93
+FARM0527,Uttar Pradesh,Lucknow,Soybean,Kharif,2021,7.43,569.3,21.7,5.54,110.6,Rainfed,Yes,0.95
+FARM0528,Uttar Pradesh,Meerut,Cotton,Kharif,2024,8.49,685.2,25.0,7.08,91.4,Drip,Yes,1.07
+FARM0529,Tamil Nadu,Coimbatore,Sugarcane,Annual,2021,8.82,1256.2,28.8,7.41,135.5,Rainfed,No,110.83
+FARM0530,Madhya Pradesh,Jabalpur,Cotton,Kharif,2024,7.35,687.5,36.2,6.26,110.5,Drip,No,1.22
+FARM0531,Uttar Pradesh,Varanasi,Sugarcane,Annual,2024,5.42,1086.6,30.7,7.44,125.6,Borewell,Yes,94.09
+FARM0532,Maharashtra,Solapur,Soybean,Kharif,2023,3.44,1277.9,34.7,7.73,151.4,Rainfed,Yes,3.2
+FARM0533,Punjab,Ludhiana,Wheat,Rabi,2024,1.49,1121.0,29.2,7.07,80.6,Canal,Yes,2.22
+FARM0534,Maharashtra,Nagpur,Soybean,Kharif,2022,4.09,1182.5,24.2,7.11,93.6,Sprinkler,Yes,1.99
+FARM0535,Maharashtra,Nagpur,Sugarcane,Annual,2023,4.58,964.9,22.5,7.34,131.9,Rainfed,Yes,80.7
+FARM0536,Madhya Pradesh,Jabalpur,Cotton,Kharif,2022,0.86,580.8,28.5,8.4,124.1,Canal,Yes,0.87
+FARM0537,Tamil Nadu,Thanjavur,Rice,Kharif,2023,11.43,607.1,31.4,7.53,180.5,Canal,Yes,3.78
+FARM0538,Uttar Pradesh,Kanpur,Cotton,Kharif,2021,10.04,539.9,29.2,6.58,118.9,Borewell,No,1.09
+FARM0539,Punjab,Patiala,Sugarcane,Annual,2022,10.01,392.0,24.1,6.11,120.9,Rainfed,Yes,47.43
+FARM0540,Tamil Nadu,Thanjavur,Soybean,Kharif,2023,2.55,969.7,28.4,7.88,164.1,Drip,No,2.75
+FARM0541,Punjab,Ludhiana,Cotton,Kharif,2024,9.66,910.1,27.5,5.29,116.8,Drip,Yes,1.29
+FARM0542,Tamil Nadu,Thanjavur,Wheat,Rabi,2021,2.91,938.9,31.5,6.12,119.8,Canal,No,2.63
+FARM0543,Punjab,Patiala,Groundnut,Kharif,2024,2.15,891.3,35.7,6.47,131.7,Sprinkler,No,1.35
+FARM0544,Uttar Pradesh,Meerut,Bajra,Kharif,2024,4.02,942.1,26.7,6.26,123.0,Drip,No,1.7
+FARM0545,Karnataka,Mysuru,Wheat,Rabi,2021,5.1,1147.7,32.5,6.23,93.3,Canal,Yes,3.89
+FARM0546,Punjab,Patiala,Soybean,Kharif,2021,2.72,769.7,34.2,5.7,55.2,Rainfed,No,1.0
+FARM0547,Tamil Nadu,Coimbatore,Rice,Kharif,2021,11.48,1202.7,19.1,7.53,107.5,Canal,No,4.23
+FARM0548,Uttar Pradesh,Meerut,Rice,Kharif,2023,4.75,859.2,22.1,7.05,151.1,Rainfed,Yes,4.98
+FARM0549,Maharashtra,Kolhapur,Maize,Kharif,2023,8.22,1137.6,25.8,5.85,157.7,Sprinkler,No,4.68
+FARM0550,Tamil Nadu,Coimbatore,Soybean,Kharif,2022,8.21,879.7,31.5,8.3,59.7,Sprinkler,Yes,0.88
+FARM0551,Karnataka,Mysuru,Groundnut,Kharif,2021,2.73,827.1,28.5,7.04,119.8,Borewell,Yes,1.27
+FARM0552,Maharashtra,Kolhapur,Soybean,Kharif,2023,10.28,839.8,32.8,6.81,112.0,Rainfed,No,2.07
+FARM0553,Punjab,Amritsar,Wheat,Rabi,2022,6.13,1232.4,29.8,7.33,142.3,Drip,Yes,4.33
+FARM0554,Madhya Pradesh,Jabalpur,Wheat,Rabi,2022,7.11,1293.0,28.7,7.35,108.1,Borewell,Yes,3.98
+FARM0555,Maharashtra,Nashik,Sugarcane,Annual,2023,5.44,1040.6,31.0,6.01,146.8,Rainfed,Yes,112.75
+FARM0556,Maharashtra,Nagpur,Wheat,Rabi,2024,7.46,638.8,22.6,6.19,109.8,Rainfed,Yes,2.09
+FARM0557,Uttar Pradesh,Kanpur,Soybean,Kharif,2024,1.18,1027.0,30.3,6.16,100.3,Drip,No,1.62
+FARM0558,Karnataka,Belagavi,Wheat,Rabi,2023,1.05,482.4,27.8,7.0,136.1,Canal,Yes,1.61
+FARM0559,Tamil Nadu,Madurai,Cotton,Kharif,2021,10.66,1277.7,30.7,6.01,147.1,Sprinkler,No,2.38
+FARM0560,Maharashtra,Nashik,Groundnut,Kharif,2023,5.31,915.1,26.0,6.67,91.2,Rainfed,No,1.01
+FARM0561,Uttar Pradesh,Kanpur,Maize,Kharif,2024,7.57,187.0,29.5,5.85,125.3,Borewell,Yes,1.54
+FARM0562,Punjab,Patiala,Sugarcane,Annual,2022,10.48,1146.2,28.5,6.0,148.7,Drip,Yes,133.88
+FARM0563,Tamil Nadu,Thanjavur,Wheat,Rabi,2024,6.77,998.1,24.4,5.76,185.0,Drip,No,4.84
+FARM0564,Karnataka,Belagavi,Cotton,Kharif,2024,1.62,486.1,26.4,6.84,154.6,,Yes,0.93
+FARM0565,Karnataka,Mysuru,Soybean,Kharif,2024,6.83,707.7,23.2,7.42,135.5,Borewell,Yes,1.95
+FARM0566,Tamil Nadu,Coimbatore,Maize,Kharif,2024,1.24,1084.9,26.2,6.01,122.6,Rainfed,No,4.04
+FARM0567,Punjab,Ludhiana,Rice,Kharif,2022,10.69,,28.3,6.47,187.6,Rainfed,No,4.56
+FARM0568,Punjab,Amritsar,Rice,Kharif,2023,7.86,880.4,28.0,7.03,156.9,Sprinkler,No,5.17
+FARM0569,Maharashtra,Kolhapur,Rice,Kharif,2021,4.9,819.2,27.1,7.03,221.4,Drip,Yes,5.66
+FARM0570,Maharashtra,Nashik,Maize,Kharif,2021,10.98,50.0,30.0,8.04,40.2,Canal,No,0.51
+FARM0571,Maharashtra,Kolhapur,Groundnut,Kharif,2021,6.56,1195.3,28.6,7.11,103.5,Rainfed,No,1.57
+FARM0572,Tamil Nadu,Thanjavur,Rice,Kharif,2022,10.46,596.2,19.8,6.73,135.7,Borewell,No,3.72
+FARM0573,Maharashtra,Solapur,Cotton,Kharif,2021,1.81,750.3,27.0,6.82,135.2,Rainfed,Yes,1.5
+FARM0574,Madhya Pradesh,Bhopal,Maize,Kharif,2024,6.99,794.1,24.1,7.07,97.8,Drip,Yes,2.11
+FARM0575,Madhya Pradesh,Indore,Maize,Kharif,2023,8.74,964.9,28.0,7.29,98.7,Canal,No,2.42
+FARM0576,Punjab,Patiala,Sugarcane,Annual,2023,2.5,1261.3,29.7,6.07,192.5,Rainfed,No,132.99
+FARM0577,Tamil Nadu,Coimbatore,Groundnut,Kharif,2022,8.01,730.9,24.2,5.41,108.9,Canal,Yes,0.96
+FARM0578,Tamil Nadu,Coimbatore,Soybean,Kharif,2022,7.03,979.2,27.8,6.14,154.7,Drip,No,2.87
+FARM0579,Tamil Nadu,Thanjavur,Wheat,Rabi,2021,3.39,711.2,31.7,7.03,126.1,Rainfed,Yes,2.7
+FARM0580,Karnataka,Belagavi,Cotton,Kharif,2023,8.95,687.0,32.2,5.77,33.7,Drip,Yes,0.85
+FARM0581,Karnataka,Belagavi,Soybean,Kharif,2021,2.28,1048.4,19.0,7.49,150.6,Rainfed,Yes,2.9
+FARM0582,Punjab,Ludhiana,Sugarcane,Annual,2024,11.54,399.7,23.7,6.61,135.5,Borewell,No,49.63
+FARM0583,Tamil Nadu,Madurai,Cotton,Kharif,2023,10.24,793.5,28.4,4.31,216.4,Rainfed,No,1.49
+FARM0584,Karnataka,Belagavi,Maize,Kharif,2021,9.67,1345.6,26.5,6.8,168.2,Canal,No,5.12
+FARM0585,Karnataka,Belagavi,Soybean,Kharif,2023,3.63,901.2,32.9,6.28,108.9,Borewell,Yes,1.54
+FARM0586,Madhya Pradesh,Indore,Rice,Kharif,2023,3.98,576.4,23.7,7.66,165.1,Borewell,No,3.31
+FARM0587,Karnataka,Belagavi,Groundnut,Kharif,2022,3.37,775.2,27.9,6.16,136.4,Rainfed,No,1.06
+FARM0588,Karnataka,Mysuru,Groundnut,Kharif,2021,9.89,561.5,26.3,6.31,79.6,Canal,Yes,0.57
+FARM0589,Punjab,Amritsar,Soybean,Kharif,2022,1.02,931.8,25.8,7.01,NA,Rainfed,Yes,1.87
+FARM0590,Maharashtra,Nashik,Bajra,Kharif,2022,4.07,1139.6,38.4,6.43,98.5,Rainfed,Yes,1.72
+FARM0591,Uttar Pradesh,Lucknow,Maize,Kharif,2023,11.95,1127.9,23.5,6.68,62.9,Sprinkler,Yes,2.2
+FARM0592,Maharashtra,Nagpur,Cotton,Kharif,2024,4.37,1138.6,33.5,7.1,118.5,Borewell,Yes,2.27
+FARM0593,Uttar Pradesh,Kanpur,Maize,Kharif,2024,10.94,1083.9,26.9,7.5,172.6,Borewell,Yes,5.06
+FARM0594,Maharashtra,Nashik,Soybean,Kharif,2023,2.3,667.7,19.6,6.5,173.0,Rainfed,No,2.41
+FARM0595,Tamil Nadu,Thanjavur,Bajra,Kharif,2021,7.7,466.2,32.0,,94.1,Rainfed,No,0.74
+FARM0596,Karnataka,Hubballi,Maize,Kharif,2021,10.6,1084.8,34.0,6.96,199.0,Borewell,Yes,4.5
+FARM0597,Maharashtra,Nagpur,Cotton,Kharif,2021,0.74,1206.1,27.1,6.55,143.0,,Yes,2.8
+FARM0598,Madhya Pradesh,Indore,Groundnut,Kharif,2024,11.96,684.0,26.3,6.79,188.7,Canal,Yes,1.3
+FARM0599,Maharashtra,Nagpur,Wheat,Rabi,2024,3.09,911.0,29.6,6.59,141.1,Borewell,Yes,4.03
+FARM0600,Tamil Nadu,Madurai,Cotton,Kharif,2021,5.12,1362.2,39.2,5.86,69.6,Canal,No,1.26
+FARM0447,Madhya Pradesh,Bhopal,Groundnut,Kharif,2023,10.59,340.7,33.4,6.61,149.9,Canal,Yes,0.76
+FARM0405,Maharashtra,Pune,Sugarcane,Annual,2023,11.12,758.5,23.9,7.12,92.8,Drip,No,49.78
+FARM0510,Tamil Nadu,Madurai,Maize,Kharif,2021,1.22,834.2,31.6,5.67,148.5,Canal,No,2.64
+`;
+
+let state = { rows: [], columns: [], types: {} };
+let charts = {};
+
+function $(id){ return document.getElementById(id); }
+
+// ---------- Loading ----------
+function loadCSV(text){
+  const parsed = Papa.parse(text, { header:true, skipEmptyLines:true });
+  state.rows = parsed.data;
+  state.columns = parsed.meta.fields;
+  analyze();
+}
+
+$('btnSample').addEventListener('click', ()=> loadCSV(DEFAULT_CSV));
+$('btnUpload').addEventListener('click', ()=> $('fileInput').click());
+$('fileInput').addEventListener('change', (e)=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=> loadCSV(reader.result);
+  reader.readAsText(f);
+});
+['dragover','drop'].forEach(evt=>{
+  document.body.addEventListener(evt, e=>{ e.preventDefault(); });
+});
+document.body.addEventListener('dragover', ()=> document.body.classList.add('drag'));
+document.body.addEventListener('dragleave', ()=> document.body.classList.remove('drag'));
+document.body.addEventListener('drop', (e)=>{
+  document.body.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if(!f || !f.name.endsWith('.csv')) return;
+  const reader = new FileReader();
+  reader.onload = ()=> loadCSV(reader.result);
+  reader.readAsText(f);
+});
+
+// ---------- Helpers ----------
+function isBlank(v){ return v===null || v===undefined || String(v).trim()===''; }
+function toNum(v){
+  if(isBlank(v)) return NaN;
+  const n = parseFloat(String(v).replace(/,/g,''));
+  return n;
+}
+function fuzzyCol(name){
+  return state.columns.find(c => c.toLowerCase().includes(name.toLowerCase()));
+}
+function quantile(sorted, q){
+  if(sorted.length===0) return NaN;
+  const pos = (sorted.length-1)*q;
+  const base = Math.floor(pos), rest = pos-base;
+  return sorted[base+1]!==undefined ? sorted[base]+rest*(sorted[base+1]-sorted[base]) : sorted[base];
+}
+function stats(nums){
+  const s = [...nums].sort((a,b)=>a-b);
+  const n = s.length;
+  const mean = n? s.reduce((a,b)=>a+b,0)/n : NaN;
+  const std = n>1 ? Math.sqrt(s.reduce((a,b)=>a+(b-mean)**2,0)/(n-1)) : NaN;
+  return { count:n, mean, std, min:s[0], q25:quantile(s,0.25), q50:quantile(s,0.5), q75:quantile(s,0.75), max:s[n-1] };
+}
+function fmt(n, d=2){
+  if(n===undefined || n===null || isNaN(n)) return '—';
+  return Number(n).toLocaleString(undefined, {maximumFractionDigits:d});
+}
+
+// ---------- Analysis ----------
+function analyze(){
+  const rows = state.rows;
+  const cols = state.columns;
+
+  // type inference
+  const types = {};
+  cols.forEach(c=>{
+    const vals = rows.map(r=>r[c]);
+    const nonBlank = vals.filter(v=>!isBlank(v));
+    const numericValid = nonBlank.filter(v=>!isNaN(toNum(v)));
+    const isNumeric = nonBlank.length>0 && (numericValid.length/nonBlank.length) >= 0.85;
+    types[c] = isNumeric ? 'numeric' : 'categorical';
+  });
+  state.types = types;
+
+  renderStats(rows, cols, types);
+  renderDtypes(rows, cols, types);
+  renderMissing(rows, cols, types);
+  renderNumericSummary(rows, cols, types);
+  renderCharts(rows, cols, types);
+  renderRisk(rows, cols, types);
+}
+
+function renderStats(rows, cols, types){
+  const dupSet = new Set();
+  let dupCount = 0;
+  rows.forEach(r=>{
+    const key = JSON.stringify(r);
+    if(dupSet.has(key)) dupCount++; else dupSet.add(key);
+  });
+  const numericCols = cols.filter(c=>types[c]==='numeric').length;
+  const catCols = cols.length - numericCols;
+  const totalMissing = cols.reduce((acc,c)=>{
+    return acc + rows.filter(r=> types[c]==='numeric' ? isNaN(toNum(r[c])) : isBlank(r[c])).length;
+  },0);
+  const cells = rows.length*cols.length;
+  const missingPct = cells? (totalMissing/cells*100) : 0;
+
+  const stats = [
+    {label:'Rows', num: rows.length.toLocaleString()},
+    {label:'Columns', num: cols.length},
+    {label:'Numeric Cols', num: numericCols},
+    {label:'Categorical Cols', num: catCols},
+    {label:'Missing Cells', num: `${totalMissing} (${fmt(missingPct,1)}%)`},
+    {label:'Exact Duplicate Rows', num: dupCount},
+  ];
+  $('statStrip').innerHTML = stats.map(s=>`
+    <div class="stat-card"><div class="num">${s.num}</div><div class="label">${s.label}</div></div>
+  `).join('');
+}
+
+function renderDtypes(rows, cols, types){
+  const tbody = document.querySelector('#dtypeTable tbody');
+  tbody.innerHTML = cols.map(c=>{
+    const vals = rows.map(r=>r[c]).filter(v=>!isBlank(v));
+    const uniq = new Set(vals).size;
+    const sample = vals[0] !== undefined ? String(vals[0]) : '—';
+    const badge = types[c]==='numeric' ? '<span class="badge num">numeric</span>' : '<span class="badge cat">categorical</span>';
+    return `<tr><td>${c}</td><td>${badge}</td><td class="mono">${uniq}</td><td class="mono">${sample.slice(0,24)}</td></tr>`;
+  }).join('');
+}
+
+function renderMissing(rows, cols, types){
+  const data = cols.map(c=>{
+    const missing = rows.filter(r=> types[c]==='numeric' ? isNaN(toNum(r[c])) : isBlank(r[c])).length;
+    return { col:c, missing, pct: rows.length? missing/rows.length*100 : 0 };
+  }).sort((a,b)=>b.missing-a.missing);
+
+  const tbody = document.querySelector('#missingTable tbody');
+  tbody.innerHTML = data.map(d=>`
+    <tr><td>${d.col}</td><td class="mono">${d.missing}</td><td class="mono">${fmt(d.pct,1)}%</td>
+    <td style="width:35%"><div class="bar-wrap"><div class="bar-fill" style="width:${Math.min(d.pct,100)}%"></div></div></td></tr>
+  `).join('');
+
+  const top = data.filter(d=>d.missing>0).slice(0,8);
+  drawBar('chartMissing', top.map(d=>d.col), [{label:'Missing', data:top.map(d=>d.missing), color:'#C1592B'}], top.length===0);
+}
+
+function renderNumericSummary(rows, cols, types){
+  const tbody = document.querySelector('#numericTable tbody');
+  const numericCols = cols.filter(c=>types[c]==='numeric');
+  tbody.innerHTML = numericCols.map(c=>{
+    const nums = rows.map(r=>toNum(r[c])).filter(v=>!isNaN(v));
+    const s = stats(nums);
+    return `<tr><td>${c}</td><td class="mono">${s.count}</td><td class="mono">${fmt(s.mean)}</td><td class="mono">${fmt(s.std)}</td>
+      <td class="mono">${fmt(s.min)}</td><td class="mono">${fmt(s.q25)}</td><td class="mono">${fmt(s.q50)}</td><td class="mono">${fmt(s.q75)}</td><td class="mono">${fmt(s.max)}</td></tr>`;
+  }).join('') || '<tr><td colspan="9" class="empty">No numeric columns detected.</td></tr>';
+}
+
+// ---------- Chart helpers ----------
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+function baseOpts(extra={}){
+  return Object.assign({
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ labels:{ color:'#A9AE99', font:{family:'Work Sans', size:10} } } },
+    scales:{
+      x:{ ticks:{ color:'#A9AE99', font:{size:10} }, grid:{ color:'#3A4230' } },
+      y:{ ticks:{ color:'#A9AE99', font:{size:10} }, grid:{ color:'#3A4230' } }
+    }
+  }, extra);
+}
+function drawBar(id, labels, datasets, empty){
+  destroyChart(id);
+  const ctx = $(id).getContext('2d');
+  if(empty){ ctx.clearRect(0,0,9999,9999); return; }
+  charts[id] = new Chart(ctx, {
+    type:'bar',
+    data:{ labels, datasets: datasets.map(d=>({ label:d.label, data:d.data, backgroundColor:d.color })) },
+    options: baseOpts()
+  });
+}
+function drawScatter(id, datasets){
+  destroyChart(id);
+  const ctx = $(id).getContext('2d');
+  charts[id] = new Chart(ctx, {
+    type:'scatter',
+    data:{ datasets },
+    options: baseOpts({ plugins:{ legend:{ labels:{ color:'#A9AE99', font:{size:9} }, position:'bottom' } } })
+  });
+}
+
+const PALETTE = ['#D4A24C','#8FAE6B','#6C93A6','#C1592B','#B98BC9','#E3C567','#5FA88F','#D98B6B'];
+
+function renderCharts(rows, cols, types){
+  const yieldCol = fuzzyCol('yield');
+  const cropCol = fuzzyCol('crop');
+  const rainCol = fuzzyCol('rain');
+  const seasonCol = fuzzyCol('season');
+
+  // 1. Avg yield by crop
+  if(yieldCol && cropCol){
+    const groups = {};
+    rows.forEach(r=>{
+      const c = r[cropCol]; const y = toNum(r[yieldCol]);
+      if(isBlank(c) || isNaN(y)) return;
+      (groups[c] = groups[c]||[]).push(y);
+    });
+    const labels = Object.keys(groups);
+    const avgs = labels.map(l=> groups[l].reduce((a,b)=>a+b,0)/groups[l].length );
+    drawBar('chartYieldCrop', labels, [{label:'Avg Yield', data:avgs, color:'#D4A24C'}], labels.length===0);
+  } else {
+    $('chartYieldCrop').parentElement.innerHTML = '<div class="empty">No Yield/Crop columns detected in this file.</div>';
+  }
+
+  // 2. Rainfall vs Yield scatter, per crop
+  if(yieldCol && rainCol){
+    let datasets;
+    if(cropCol){
+      const byCrop = {};
+      rows.forEach(r=>{
+        const c = r[cropCol]||'Unknown'; const x = toNum(r[rainCol]); const y = toNum(r[yieldCol]);
+        if(isNaN(x)||isNaN(y)) return;
+        (byCrop[c]=byCrop[c]||[]).push({x,y});
+      });
+      const labels = Object.keys(byCrop);
+      datasets = labels.map((l,i)=>({ label:l, data:byCrop[l], backgroundColor: PALETTE[i%PALETTE.length] }));
+    } else {
+      const pts = rows.map(r=>({x:toNum(r[rainCol]), y:toNum(r[yieldCol])})).filter(p=>!isNaN(p.x)&&!isNaN(p.y));
+      datasets = [{ label:'Farms', data:pts, backgroundColor:'#D4A24C' }];
+    }
+    drawScatter('chartRainYield', datasets);
+  } else {
+    $('chartRainYield').parentElement.innerHTML = '<div class="empty">No Rainfall/Yield columns detected in this file.</div>';
+  }
+
+  // 3. Avg yield by season (fallback: by irrigation type, else by first categorical col)
+  const groupCol = seasonCol || fuzzyCol('irrigation') || cols.find(c=>types[c]==='categorical' && c!==cropCol);
+  if(yieldCol && groupCol){
+    const groups = {};
+    rows.forEach(r=>{
+      const g = r[groupCol]; const y = toNum(r[yieldCol]);
+      if(isBlank(g) || isNaN(y)) return;
+      (groups[g]=groups[g]||[]).push(y);
+    });
+    const labels = Object.keys(groups);
+    const avgs = labels.map(l=> groups[l].reduce((a,b)=>a+b,0)/groups[l].length );
+    drawBar('chartYieldSeason', labels, [{label:`Avg Yield by ${groupCol}`, data:avgs, color:'#8FAE6B'}], labels.length===0);
+  } else {
+    $('chartYieldSeason').parentElement.innerHTML = '<div class="empty">No suitable grouping column detected.</div>';
+  }
+}
+
+// ---------- Risk flags (extra feature) ----------
+let lastRisk = [];
+function renderRisk(rows, cols, types){
+  const yieldCol = fuzzyCol('yield');
+  const cropCol = fuzzyCol('crop');
+  const rainCol = fuzzyCol('rain');
+  const phCol = fuzzyCol('ph');
+  const irrCol = fuzzyCol('irrigation');
+  const idCol = fuzzyCol('id') || cols[0];
+  const locCol = fuzzyCol('district') || fuzzyCol('state');
+
+  if(!yieldCol){
+    $('insightBox').innerHTML = 'No Yield column detected — risk flags need a numeric yield-like column.';
+    document.querySelector('#riskTable thead').innerHTML = '';
+    document.querySelector('#riskTable tbody').innerHTML = '';
+    lastRisk = [];
+    return;
+  }
+
+  // per-crop Q1 yield threshold
+  const byCrop = {};
+  rows.forEach(r=>{
+    const c = cropCol ? r[cropCol] : '__all__';
+    const y = toNum(r[yieldCol]);
+    if(isBlank(c) || isNaN(y)) return;
+    (byCrop[c]=byCrop[c]||[]).push(y);
+  });
+  const q1ByCrop = {};
+  Object.keys(byCrop).forEach(c=>{
+    const s = [...byCrop[c]].sort((a,b)=>a-b);
+    q1ByCrop[c] = quantile(s, 0.25);
+  });
+
+  const flagged = [];
+  rows.forEach(r=>{
+    const y = toNum(r[yieldCol]);
+    if(isNaN(y)) return;
+    const cropKey = cropCol ? r[cropCol] : '__all__';
+    const q1 = q1ByCrop[cropKey];
+    if(q1===undefined || y > q1) return; // not bottom quartile
+
+    const reasons = [];
+    if(rainCol){ const rv = toNum(r[rainCol]); if(!isNaN(rv) && rv < 500) reasons.push('low rainfall (<500mm)'); }
+    if(phCol){ const pv = toNum(r[phCol]); if(!isNaN(pv) && (pv < 5.5 || pv > 7.5)) reasons.push('soil pH out of range'); }
+    if(irrCol){ if(isBlank(r[irrCol])) reasons.push('missing irrigation record'); }
+
+    if(reasons.length>0){
+      flagged.push({ row:r, reasons });
+    }
+  });
+  lastRisk = flagged;
+
+  // insight text
+  const total = flagged.length;
+  let insightHTML = `<strong>${total}</strong> of ${rows.length} farms (${fmt(rows.length? total/rows.length*100:0,1)}%) are flagged as low-yield risk — bottom-quartile yield for their crop plus at least one agronomic red flag.`;
+  if(total>0 && locCol){
+    const locCounts = {};
+    flagged.forEach(f=>{ const l = f.row[locCol]||'Unknown'; locCounts[l]=(locCounts[l]||0)+1; });
+    const topLocs = Object.entries(locCounts).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([l,n])=>`${l} (${n})`).join(', ');
+    insightHTML += ` Most concentrated in: <strong>${topLocs}</strong>.`;
+  }
+  if(total>0 && cropCol){
+    const cropCounts = {};
+    flagged.forEach(f=>{ const c = f.row[cropCol]||'Unknown'; cropCounts[c]=(cropCounts[c]||0)+1; });
+    const topCrop = Object.entries(cropCounts).sort((a,b)=>b[1]-a[1])[0];
+    if(topCrop) insightHTML += ` Crop most affected: <strong>${topCrop[0]}</strong> (${topCrop[1]} farms).`;
+  }
+  $('insightBox').innerHTML = insightHTML;
+
+  // table
+  const displayCols = [idCol, cropCol, locCol, rainCol, phCol, irrCol, yieldCol].filter((c,i,arr)=> c && arr.indexOf(c)===i);
+  const thead = document.querySelector('#riskTable thead');
+  thead.innerHTML = '<tr>' + displayCols.map(c=>`<th>${c}</th>`).join('') + '<th>Reason</th></tr>';
+  const tbody = document.querySelector('#riskTable tbody');
+  if(flagged.length===0){
+    tbody.innerHTML = `<tr><td colspan="${displayCols.length+1}" class="empty">No farms flagged with current thresholds.</td></tr>`;
+  } else {
+    tbody.innerHTML = flagged.slice(0,200).map(f=>{
+      const cells = displayCols.map(c=>`<td class="mono">${f.row[c]!==undefined? f.row[c] : '—'}</td>`).join('');
+      return `<tr>${cells}<td><span class="badge warn">${f.reasons.join(', ')}</span></td></tr>`;
+    }).join('');
+  }
+}
+
+$('btnExport').addEventListener('click', ()=>{
+  if(!lastRisk || lastRisk.length===0){ alert('No at-risk farms to export for the current dataset.'); return; }
+  const cols = Object.keys(lastRisk[0].row);
+  const header = [...cols, 'Risk_Reason'];
+  const csvRows = [header.join(',')];
+  lastRisk.forEach(f=>{
+    const vals = cols.map(c=> `"${String(f.row[c]??'').replace(/"/g,'""')}"`);
+    vals.push(`"${f.reasons.join('; ')}"`);
+    csvRows.push(vals.join(','));
+  });
+  const blob = new Blob([csvRows.join('\n')], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'at_risk_farms.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// init
+loadCSV(DEFAULT_CSV);
+</script>
+</body>
+</html>
