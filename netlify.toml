@@ -1,0 +1,9 @@
+[build]
+  publish = "DataForge_Submission_Sunaina_Gaikwad/Capstone_WebApp_Deployment"
+  command = "echo 'No build needed'"
+
+[dev]
+  publish = "DataForge_Submission_Sunaina_Gaikwad/Capstone_WebApp_Deployment"
+
+[context.production.environment]
+  NODE_VERSION = "18"
